@@ -931,9 +931,9 @@ public class GameService(
                     break;
                 }
                 // Step 1 of combo 2-same: hide the target's entire hand, shuffle a
-        // copy face-up for the actor, and flip the chosen card face-up before
-        // transferring it. The real hand is only mutated once the pick arrives.
-        // Phase 1: target chosen, now show the shuffled hand for the actor to pick.
+                // copy face-up for the actor, and flip the chosen card face-up before
+                // transferring it. The real hand is only mutated once the pick arrives.
+                // Phase 1: target chosen, now show the shuffled hand for the actor to pick.
                 if (string.IsNullOrEmpty(discardPickKey))
                 {
                     // Shuffle a copy for the actor to choose from. The actual hand

@@ -155,6 +155,10 @@ public static class CardCatalog
     /// </summary>
     public static ComboKind? DetectCombo(IReadOnlyList<string> hand, int playerCount = 5)
     {
+        // playerCount is intentionally unused: combo detection is invariant
+        // to player count (same-type requirement holds at every table size).
+        // Kept in the signature for call-site compatibility/tests.
+        _ = playerCount;
         var distinctComboTypes = ComboDefuses.Count(v => hand.Contains(v));
         // 5 different combo types, checked first so it takes precedence.
         if (distinctComboTypes >= 5) return ComboKind.FiveAny;

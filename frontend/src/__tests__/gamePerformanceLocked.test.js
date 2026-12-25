@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
-const root = 'D:/gmae/frontend/src';
-const read = (p) => readFileSync(`${root}/${p}`, 'utf8');
+// Resolve relative to this test file so the suite passes on any machine/CI
+// (a hardcoded absolute path only worked on the original dev laptop).
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
 
 describe('Step 7 locked — game route performance & lobby code', () => {
   it('App.jsx sets body[data-route] on route changes', () => {

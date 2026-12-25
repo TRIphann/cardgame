@@ -20,6 +20,8 @@ public class GameplayPipelineSpecTests
     private readonly InMemoryTurnClockRegistry _turnClock = new();
     private readonly InMemoryNopeWindowRegistry _nopeWindow = new();
     private readonly FuturePeekRegistry _futurePeek = new();
+    private static readonly string[] expected = ["attack", "skip", "favor"];
+    private static readonly string[] expectedArray = ["favor", "skip"];
 
     private GameService CreateService() =>
         new(_repo, _repo, _broadcaster, _turnClock, _nopeWindow, _futurePeek);
@@ -159,8 +161,8 @@ public class GameplayPipelineSpecTests
         gs.ClientReady = true;
 
         var res = await service.PlayCardAsync("room-1", "m1", CardCatalog.Future, null, null, null);
-        Assert.Equal(new[] { "attack", "skip", "favor" }, res.FuturePeek);
-        Assert.Equal(new[] { "attack", "skip", "favor" }, res.Room.GameState!.FuturePeek);
+        Assert.Equal(expected, res.FuturePeek);
+        Assert.Equal(expected, res.Room.GameState!.FuturePeek);
     }
 
     [Fact]
@@ -262,7 +264,7 @@ public class GameplayPipelineSpecTests
         Assert.True(drawn.RequiresDefuse);
         Assert.True(drawn.Room.GameState!.BombRevealActive);
         // Remaining attack cards stay in the deck untouched.
-        Assert.Equal(new[] { "favor", "skip" }, drawn.Room.GameState!.Deck);
+        Assert.Equal(expectedArray, drawn.Room.GameState!.Deck);
 
         var defused = await service.UseDefuseAsync("room-1", "m1", 1);
         Assert.False(defused.Room.GameState!.BombRevealActive);
@@ -293,7 +295,7 @@ public class GameplayPipelineSpecTests
         Assert.Contains("attack", after.DiscardPile);
         Assert.NotEqual("m1", after.CurrentTurnMemberId);
         // Remaining attack draws stay in exact deck order.
-        Assert.Equal(new[] { "favor", "skip" }, after.Deck);
+        Assert.Equal(expectedArray, after.Deck);
         Assert.Equal(0, after.AttackCounter);
     }
 
@@ -327,7 +329,7 @@ public class GameplayPipelineSpecTests
         var beforeSkipRoom = await service.LoadPlayingRoomAsync("room-1", default);
         beforeSkipRoom.GameState!.Hands["m2"] = [CardCatalog.Skip];
         await _repo.UpdateGameStateAsync("room-1", beforeSkipRoom.GameState, null);
-        var skipRes = await service.PlayCardAsync("room-1", "m2", CardCatalog.Skip, null, null, null);
+        _ = await service.PlayCardAsync("room-1", "m2", CardCatalog.Skip, null, null, null);
         var pending2 = await service.LoadPlayingRoomAsync("room-1", default);
         pending2.GameState!.PendingAction!.CreatedAt = DateTime.UtcNow.AddSeconds(-6);
         await _repo.UpdateGameStateAsync("room-1", pending2.GameState, null);
@@ -339,7 +341,7 @@ public class GameplayPipelineSpecTests
         var beforeChainRoom = await service.LoadPlayingRoomAsync("room-1", default);
         beforeChainRoom.GameState!.Hands["m3"] = [CardCatalog.Attack];
         await _repo.UpdateGameStateAsync("room-1", beforeChainRoom.GameState, null);
-        var chainRes = await service.PlayCardAsync("room-1", "m3", CardCatalog.Attack, null, null, null);
+        _ = await service.PlayCardAsync("room-1", "m3", CardCatalog.Attack, null, null, null);
         var pending3 = await service.LoadPlayingRoomAsync("room-1", default);
         pending3.GameState!.PendingAction!.CreatedAt = DateTime.UtcNow.AddSeconds(-6);
         await _repo.UpdateGameStateAsync("room-1", pending3.GameState, null);
@@ -376,35 +378,52 @@ public class GameplayPipelineSpecTests
 
     // ── T8/T9: UI performance & effects invariants ────────────────────
 
+    // Resolve the repo root by walking up from the test output directory so
+    // these file-based invariants pass on any dev machine or CI runner
+    // (a hardcoded absolute path only worked on the original laptop).
+    private static string FrontendSrc()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null &&
+               !File.Exists(Path.Combine(
+                   dir.FullName, "frontend", "src", "pages", "styles", "game.css")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return Path.Combine(dir!.FullName, "frontend", "src");
+    }
+
+    private static string ReadFrontend(string relativePath) =>
+        File.ReadAllText(Path.Combine(
+            FrontendSrc(), relativePath.Replace('/', Path.DirectorySeparatorChar)));
+
     [Fact]
     public void GameCss_HasNoBlurFilters()
     {
-        var css = File.ReadAllText(Path.GetFullPath(
-            "D:/gmae/frontend/src/pages/styles/game.css"));
+        var css = ReadFrontend("pages/styles/game.css");
         Assert.DoesNotContain("blur(", css);
     }
 
     [Fact]
     public void GameCss_HasNoInfiniteDecorativeAnimations()
     {
-        var css = File.ReadAllText(Path.GetFullPath(
-            "D:/gmae/frontend/src/pages/styles/game.css"));
+        var css = ReadFrontend("pages/styles/game.css");
         Assert.DoesNotContain("infinite", css);
     }
 
     [Fact]
     public void AnimationsCss_HasNoBlurFilters()
     {
-        var css = File.ReadAllText(Path.GetFullPath(
-            "D:/gmae/frontend/src/pages/styles/animations.css"));
+        var css = ReadFrontend("pages/styles/animations.css");
         Assert.DoesNotContain("blur(", css);
     }
 
     [Fact]
     public void LobbyPage_ShowsRealRoomCodeImmediately()
     {
-        var jsx = File.ReadAllText(Path.GetFullPath(
-            "D:/gmae/frontend/src/pages/lobby/LobbyPage.jsx"));
+        var jsx = ReadFrontend("pages/lobby/LobbyPage.jsx");
         Assert.DoesNotContain("••••••", jsx);
     }
 }
