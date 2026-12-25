@@ -108,13 +108,13 @@ public class CardCatalogTests
     }
 
     [Theory]
-    [InlineData(2, 13)]
-    [InlineData(3, 22)]
-    [InlineData(4, 31)]
-    [InlineData(5, 40)]
-    [InlineData(6, 49)]
-    [InlineData(7, 58)]
-    [InlineData(8, 67)]
+    [InlineData(2, 17)]
+    [InlineData(3, 30)]
+    [InlineData(4, 43)]
+    [InlineData(5, 56)]
+    [InlineData(6, 69)]
+    [InlineData(7, 82)]
+    [InlineData(8, 95)]
     public void BuildDeck_ProducesExpectedTotalCardCount(int playerCount, int expectedTotal)
     {
         var deck = CardCatalog.BuildDeck(playerCount);
@@ -215,11 +215,11 @@ public class CardCatalogTests
     }
 
     [Theory]
-    [InlineData(2, 1)]   // combo total = N - 1
-    [InlineData(3, 2)]
-    [InlineData(5, 4)]
-    [InlineData(6, 5)]
-    [InlineData(8, 7)]
+    [InlineData(2, 5)]   // 5 types × (N - 1)
+    [InlineData(3, 10)]
+    [InlineData(5, 20)]
+    [InlineData(6, 25)]
+    [InlineData(8, 35)]
     public void BuildDeck_ContainsPlayerCountMinusOneComboDefusesInTotal(int playerCount, int expected)
     {
         var deck = CardCatalog.BuildDeck(playerCount);
@@ -231,20 +231,15 @@ public class CardCatalogTests
     [Fact]
     public void BuildDeck_SplitsComboDefusesAcrossTheFiveVariants()
     {
-        // 7 players -> 6 combo cards -> 1 extra beyond one per variant.
+        // 7 players -> 6 copies of EACH of the 5 combo variants.
         var deck = CardCatalog.BuildDeck(7);
 
         var counts = CardCatalog.ComboDefuses.ToDictionary(
             v => v,
             v => deck.Count(c => c == v));
 
-        // Every variant must appear at least once and the totals must add up.
-        Assert.All(counts.Values, c => Assert.True(c >= 1, "each combo variant should appear at least once"));
-        Assert.Equal(6, counts.Values.Sum());
-
-        // The remainder goes to the FIRST variants in array order.
-        Assert.Equal(2, counts["ninja"]);
-        Assert.Equal(1, counts["superman"]);
+        Assert.All(counts.Values, c => Assert.Equal(6, c));
+        Assert.Equal(30, counts.Values.Sum());
     }
 
     [Fact]
@@ -295,18 +290,17 @@ public class CardCatalogTests
     }
 
     [Fact]
-    public void DetectCombo_ReturnsFiveAny_ForFiveIdenticalComboCards()
+    public void DetectCombo_ReturnsThreeSame_ForFiveIdenticalComboCards()
     {
         var hand = new[] { "ninja", "ninja", "ninja", "ninja", "ninja" };
 
-        Assert.Equal(ComboKind.FiveAny, CardCatalog.DetectCombo(hand));
+        Assert.Equal(ComboKind.ThreeSame, CardCatalog.DetectCombo(hand));
     }
 
     [Fact]
-    public void DetectCombo_FiveAnyTakesPrecedence_OverThreeSame()
+    public void DetectCombo_FiveDifferentTakesPrecedence_OverThreeSame()
     {
-        // 3 ninja + 2 other combos -> 5 cards total -> 5-any wins.
-        var hand = new[] { "ninja", "ninja", "ninja", "robot", "zombie" };
+        var hand = new[] { "ninja", "ninja", "ninja", "robot", "zombie", "superman", "hải-tặc" };
 
         Assert.Equal(ComboKind.FiveAny, CardCatalog.DetectCombo(hand, playerCount: 5));
     }
@@ -328,37 +322,27 @@ public class CardCatalogTests
     }
 
     [Fact]
-    public void DetectCombo_AllowsMixedTypes_WhenFewerThanFivePlayers()
+    public void DetectCombo_RequiresSameType_WhenFewerThanFivePlayers()
     {
-        // With < 5 players the deck holds too few copies of any single variant,
-        // so 2 MIXED combo cards are enough for a 2-same combo.
-        var hand = new[] { "ninja", "robot" };
-
-        Assert.Equal(ComboKind.TwoSame, CardCatalog.DetectCombo(hand, playerCount: 3));
+        Assert.Null(CardCatalog.DetectCombo(["ninja", "robot"], playerCount: 3));
     }
 
     [Fact]
-    public void DetectCombo_AllowsMixedTypes_ForThreeSame_WhenFewerThanFivePlayers()
+    public void DetectCombo_RequiresSameType_ForThreeSame_WhenFewerThanFivePlayers()
     {
-        var hand = new[] { "ninja", "robot", "zombie" };
-
-        Assert.Equal(ComboKind.ThreeSame, CardCatalog.DetectCombo(hand, playerCount: 4));
+        Assert.Null(CardCatalog.DetectCombo(["ninja", "robot", "zombie"], playerCount: 4));
     }
 
     [Fact]
     public void DetectCombo_RequiresSameType_WhenFiveOrMorePlayers()
     {
-        var hand = new[] { "ninja", "robot" };
-
-        Assert.Null(CardCatalog.DetectCombo(hand, playerCount: 5));
+        Assert.Null(CardCatalog.DetectCombo(["ninja", "robot"], playerCount: 5));
     }
 
     [Fact]
     public void DetectCombo_RequiresSameType_ForThreeSame_WhenFiveOrMorePlayers()
     {
-        var hand = new[] { "ninja", "robot", "zombie" };
-
-        Assert.Null(CardCatalog.DetectCombo(hand, playerCount: 5));
+        Assert.Null(CardCatalog.DetectCombo(["ninja", "robot", "zombie"], playerCount: 5));
     }
 
     [Fact]

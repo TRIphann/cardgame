@@ -77,9 +77,6 @@ export default function LobbyPage() {
   const { t } = useI18n();
   const settings = useSettings();
 
-  // Always-available room code: prefer server room.code, fall back to session.
-  // Show real code only when the eye is open AND code is actually available.
-  const [codeVisible, setCodeVisible] = useState(false);
   const [copyState, setCopyState]     = useState("idle"); // 'idle' | 'copied'
 
   // Game-mode carousel state. Persist across re-renders but not across
@@ -112,10 +109,8 @@ export default function LobbyPage() {
   const [realtimeRoom, setRealtimeRoom] = useState(null);
   const [realtimeRoomTs, setRealtimeRoomTs] = useState(0);
   const [pollingRoomTs, setPollingRoomTs] = useState(0);
-  const { room: pollingRoom, error: roomError, refresh } = useRoomPolling(pollRoomId, { memberId: myPlayerId });
-
   // Use SignalR for realtime updates when available
-  useGameChannel({
+  const { connected: hubConnected } = useGameChannel({
     roomId: pollRoomId,
     memberId: myPlayerId,
     onUpdate: (data) => {
@@ -128,6 +123,13 @@ export default function LobbyPage() {
       }
     },
     enabled: !!pollRoomId,
+  });
+
+  // Polling is a fallback: fast (5s) only while the hub is down; when
+  // SignalR is connected, back off to 15s to save Firestore reads.
+  const { room: pollingRoom, error: roomError, refresh } = useRoomPolling(pollRoomId, {
+    memberId: myPlayerId,
+    intervalMs: hubConnected ? 15000 : 5000,
   });
 
   // Track polling room updates
@@ -146,16 +148,9 @@ export default function LobbyPage() {
     return pollingRoomTs >= realtimeRoomTs ? pollingRoom : realtimeRoom;
   }, [realtimeRoom, pollingRoom, realtimeRoomTs, pollingRoomTs]);
 
-  // NOTE: displayCode and showCode are defined AFTER room is declared.
-  // Prefer server code, fall back to session code
+  // Prefer server code, fall back to session code. The real code is
+  // shown immediately (locked by gamePerformanceLocked + e2e specs).
   const displayCode = room?.code || session?.roomCode || "";
-  // Real code = 6-character A-Z/0-9 string, NOT a placeholder
-  const isPlaceholderCode = displayCode && (displayCode.startsWith("PENDING") || !/^[A-Z0-9]{6}$/.test(displayCode));
-  const hasRealCode = displayCode && displayCode.length === 6 && !isPlaceholderCode;
-  // Show code ONLY when the user has clicked the eye-toggle. The code is
-  // persistent for the lifetime of this room session — once revealed it stays
-  // revealed, but it never auto-reveals.
-  const showCode = codeVisible && hasRealCode;
 
   // Merge local-only avatar choice and isHost status from session.
   const localAvatar = session?.avatar;
@@ -394,7 +389,7 @@ export default function LobbyPage() {
   const handleCopy = useCallback(async () => {
     // Prefer the authoritative server code; the session copy may still hold
     // the optimistic empty string while the cold-start POST is in flight.
-    const code = (!isPlaceholderCode && room?.code)
+    const code = (/^[A-Z0-9]{6}$/.test(room?.code || "") ? room.code : null)
       || (/^[A-Z0-9]{6}$/.test(session?.roomCode || "") ? session.roomCode : "");
     if (!code) return;
     try {
@@ -550,26 +545,8 @@ export default function LobbyPage() {
         <div className="invite-card">
           <p className="invite-label">{t("lobby.inviteCode")}</p>
           <div className="invite-code-row">
-            <button
-              type="button"
-              className="code-visibility"
-              aria-pressed={codeVisible}
-              aria-label="Ẩn/hiện mã phòng"
-              onClick={() => setCodeVisible((v) => !v)}
-            >
-              <span className="eye-icon" data-state={codeVisible ? "visible" : "hidden"} aria-hidden="true">
-                <svg viewBox="0 0 24 24" className="eye-open" width="20" height="20">
-                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
-                  <circle cx="12" cy="12" r="3" fill="currentColor"/>
-                </svg>
-                <svg viewBox="0 0 24 24" className="eye-closed" width="20" height="20">
-                  <path d="M3 3l18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-                  <path d="M2 12s3.5-7 10-7c2.4 0 4.4.9 6 1.9M22 12s-3.5 7-10 7c-2.4 0-4.4-.9-6-1.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
-                </svg>
-              </span>
-            </button>
             <span className="invite-code" id="invite-code">
-              {showCode ? displayCode : "••••••"}
+              {displayCode}
             </span>
             <button
               type="button"

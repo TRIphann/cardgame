@@ -9,7 +9,7 @@ import { loadSession } from "@config/env.js";
 // Poll interval: 5 seconds for lobby
 const LOBBY_POLL_INTERVAL_MS = 5000;
 
-export function useRoomPolling(roomId, { enabled = true, memberId = null } = {}) {
+export function useRoomPolling(roomId, { enabled = true, memberId = null, intervalMs = LOBBY_POLL_INTERVAL_MS } = {}) {
   const [room, setRoom] = useState(null);
   const [error, setError] = useState(null);
   const stoppedRef = useRef(false);
@@ -59,9 +59,9 @@ export function useRoomPolling(roomId, { enabled = true, memberId = null } = {})
     // Use adaptive polling: slower in lobby (5s), faster during game (2s)
     const id = setInterval(() => {
       if (!stoppedRef.current) refresh();
-    }, LOBBY_POLL_INTERVAL_MS);
+    }, intervalMs);
     return () => clearInterval(id);
-  }, [roomId, enabled, refresh]);
+  }, [roomId, enabled, refresh, intervalMs]);
 
   // Adaptive polling: switch to faster polling when game is playing
   useEffect(() => {

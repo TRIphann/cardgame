@@ -133,7 +133,7 @@ public class GameServiceTests
         foreach (var hand in gs.Hands.Values)
         {
             Assert.Equal(5, hand.Count);
-            Assert.Equal(1, hand.Count(c => c == CardCatalog.Defuse));
+            Assert.Equal(1, hand.Count(c => c == CardCatalog.Defuse || CardCatalog.IsComboDefuse(c)));
             // No bomb is ever dealt into a hand.
             Assert.DoesNotContain(CardCatalog.Bomb, hand);
         }

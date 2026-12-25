@@ -50,6 +50,9 @@ services:
         value: "http://localhost:4173"
       - key: Cors__AllowedOrigins__3
         value: "http://localhost:5173"
+      # Restrict Host header (appsettings keeps "*" only for local dev).
+      - key: AllowedHosts
+        value: "cardgame-lwsk.onrender.com;*.onrender.com;tricardgame.netlify.app;cardgame-tau.vercel.app;localhost;127.0.0.1"
       # Firestore — prefer base64 credentials in production (Render dashboard
       # secret). File path is the local-dev fallback only.
       - key: Firebase__ProjectId
@@ -67,8 +70,10 @@ services:
 
     scaling:
       minInstances: 1      # Avoid cold-start on the first user
-      maxInstances: 4
-      # Render Standard plan supports autoscaling; Starter keeps 1.
+      # SignalR has no Redis backplane yet, so horizontal scaling would
+      # break room-updated broadcasts across instances. Keep 1 until
+      # a backplane is added (then raise this + wire AddStackExchangeRedis).
+      maxInstances: 1
 
   # ─── Redis (optional, for code reservation) ─────────────────────────────
   # `keyvalue` is the current Blueprint type; `redis` is a deprecated alias.

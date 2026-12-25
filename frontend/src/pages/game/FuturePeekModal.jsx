@@ -1,60 +1,59 @@
 //
-// Per the user-confirmed spec (unified 10s rule):
-//   1. Modal opens with ALL 3 cards face-down (no peeking during mandatory wait)
-//   2. After a mandatory 10-second viewing period, cards flip one by one (400ms stagger)
-//   3. ALL game actions are blocked while the modal is open
-//   4. Modal auto-closes when turn timer ≤ 10s (i.e. when the parent budget runs out)
-//   5. Player can close early by clicking "Úp xuống & đặt lại"
+// Per the user-confirmed spec:
+//   1. After the 5s Nope window, reveal the next 3 cards in exact draw order
+//      (left = next card actor draws, middle = next player, right = next player)
+//   2. ALL game actions are blocked while the modal is open
+//   3. Auto-close after 3 seconds (mirrors GameService.FuturePeekSeconds)
+//   4. Manual 'X' close requires a confirmation dialog if >10s remain
+//      (handled by the parent via onRequestClose / confirmClose props)
 
 import React, { useEffect, useRef, useState } from "react";
 import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
 import { getCardLabel } from "./cardLabels.js";
 
-// Mirrors GameService.FuturePeekSeconds (10). When the mandatory wait
-// elapses the Future modal hands control back to the parent, which then
-// resets the turn timer back to 10 seconds (TURN_TIME_LIMIT_SEC).
-const MANDATORY_VIEW_MS = 10_000; // 10 seconds: all cards face-down
-const FLIP_STAGGER_MS   = 400;    // ms between each card flip
-const AUTO_CLOSE_SEC    = 10;     // auto-close when turn timer ≤ this
+// Mirrors GameService.FuturePeekSeconds (3).
+const FUTURE_PEEK_MS = 3_000;
+const FLIP_STAGGER_MS = 120; // ms between each card flip
 
-export function FuturePeekModal({ peek, onClose, originRect, turnRemainingSec = 10 }) {
+export function FuturePeekModal({
+  peek,
+  onClose,
+  onRequestClose,
+  originRect,
+}) {
   const [revealedCount, setRevealedCount] = useState(0);
-  const [isLocked, setIsLocked] = useState(true); // true = face-down wait phase
-  const modalRef = useRef(null);
+    const modalRef = useRef(null);
 
-  // Phase 1 → Phase 2: after mandatory wait, start flipping cards
+  // Flip all 3 cards face-up as soon as the modal opens (after Nope window)
   useEffect(() => {
     if (!peek || peek.length === 0) return undefined;
-    setIsLocked(true);
     setRevealedCount(0);
-    const unlockT = setTimeout(() => {
-      setIsLocked(false);
-      const timers = peek.map((_, idx) =>
-        setTimeout(() => setRevealedCount(idx + 1), idx * FLIP_STAGGER_MS)
-      );
-      return () => timers.forEach(clearTimeout);
-    }, MANDATORY_VIEW_MS);
-    return () => clearTimeout(unlockT);
+    const timers = peek.map((_, idx) =>
+      setTimeout(() => setRevealedCount(idx + 1), idx * FLIP_STAGGER_MS)
+    );
+    return () => timers.forEach(clearTimeout);
   }, [peek]);
 
-  // Auto-close when turn timer ≤ AUTO_CLOSE_SEC
+  // Auto-close after 3s (mirrors server sweeper)
   useEffect(() => {
     if (!peek || peek.length === 0) return undefined;
-    if (typeof turnRemainingSec !== "number") return undefined;
-    if (turnRemainingSec > AUTO_CLOSE_SEC) return undefined;
-    const t = setTimeout(() => onClose?.(), 50);
+    const t = setTimeout(() => onClose?.(), FUTURE_PEEK_MS);
     return () => clearTimeout(t);
-  }, [peek, turnRemainingSec, onClose]);
+  }, [peek, onClose]);
 
-  // ESC key: close instantly
+  // ESC / X → ask parent for confirmation when >10s left
+  const requestClose = () => {
+    if (onRequestClose) onRequestClose();
+    else onClose?.();
+  };
   useEffect(() => {
     const handler = (e) => {
       if (e.key !== "Escape" && e.key !== "Esc") return;
-      onClose?.();
+      requestClose();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  });
 
   if (!peek || peek.length === 0) return null;
 
@@ -110,13 +109,13 @@ export function FuturePeekModal({ peek, onClose, originRect, turnRemainingSec = 
         {peek.map((key, i) => {
           // When locked: no card is revealed yet (all face-down)
           // When unlocked: cards flip based on revealedCount
-          const revealed = !isLocked && i < revealedCount;
+          const revealed = i < revealedCount;
           const cardX = targetX + i * (cardW + gap);
           const cardY = targetY;
           return (
             <div
               key={i}
-              className={`fp-card${revealed ? " fp-card--revealed" : ""}${isLocked ? " fp-card--locked" : ""}`}
+              className={`fp-card${revealed ? " fp-card--revealed" : ""}`}
               style={{
                 left: `${cardX}px`,
                 top: `${cardY}px`,
@@ -144,23 +143,17 @@ export function FuturePeekModal({ peek, onClose, originRect, turnRemainingSec = 
       <div className="future-peek-info">
         <div className="future-peek-info__title">Xem trước 3 lá</div>
         <div className="future-peek-info__sub">
-          {isLocked
-            ? `Đang xào bài… chờ ${Math.ceil(MANDATORY_VIEW_MS / 1000)}s`
-            : turnRemainingSec <= AUTO_CLOSE_SEC
-              ? `Còn ${turnRemainingSec}s — sẽ tự đóng`
-              : "Lá trái = bạn rút tiếp. Hai lá còn lại = người kế tiếp."}
+          <>Lá trái = bạn rút tiếp. Hai lá còn lại = người kế tiếp. Tự đóng sau 3s.</>
         </div>
-        {!isLocked && (
-          <button
-            type="button"
+        <button
+          type="button"
           className="future-peek-info__close"
-          onClick={() => onClose?.()}
+          onClick={requestClose}
           aria-label="Đóng peek"
           aria-describedby="fpm-desc"
         >
-          Úp xuống &amp; đặt lại
+          ✕ Đóng
         </button>
-        )}
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
 import { fxFor } from "./cardFx.js";
 import { getAnime, preloadAnime } from "@shared/animation/useAnimeFx.js";
+import { useModalA11y } from "@shared/hooks/useModalA11y.js";
 
 export function CardActionModal({
   card, onClose, onConfirm, requiresTarget, opponents, onPickTarget,
@@ -33,33 +34,7 @@ export function CardActionModal({
   const titleId  = "cam-title";
 
   useEffect(() => { preloadAnime(); }, []);
-
-  // ESC + focus trap
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" || e.key === "Esc") onClose?.();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
-
-  useEffect(() => {
-    const el = modalRef.current;
-    if (!el) return;
-    const focusable = el.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    first?.focus();
-    const trap = (e) => {
-      if (e.key !== "Tab") return;
-      if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
-    };
-    el.addEventListener("keydown", trap);
-    return () => el.removeEventListener("keydown", trap);
-  }, []);
+  useModalA11y(modalRef, { onEscape: onClose });
 
   // Anime.js entry + loops
   useEffect(() => {
@@ -121,7 +96,7 @@ export function CardActionModal({
             opacity:  [0.8, 0.4, 0.8],
             duration: 1600,
             delay:    700,
-            loop:     true,
+            loop:     2,
             alternate: true,
             ease:     "inOutSine",
           }));
@@ -142,7 +117,7 @@ export function CardActionModal({
             rotate:   [0, 8, -8, 0],
             duration: 2400,
             delay:    800,
-            loop:     true,
+            loop:     1,
             ease:     "inOutSine",
           }));
         }

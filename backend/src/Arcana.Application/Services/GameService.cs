@@ -16,25 +16,26 @@ public class GameService(
     IFuturePeekRegistry futurePeek)
 {
     // ──────────────────────────────────────────────────────────────
-    // Unified 10-second timer rule
+    // Gameplay timing constants
     // ──────────────────────────────────────────────────────────────
     // Every player gets 10 seconds to act. Every committed action (draw,
     // play card, defuse, advance-turn, etc.) resets the timer back to 10.
-    // The same 10s budget applies to every picker that opens during the
-    // action (Future peek, Nope chain, Favor target/card, Combo 2/3
-    // target/card, Bomb placement) so the rule is uniform across every
-    // lobby. Constants are kept public so other services (TurnClock,
-    // TestController, GamePage) can mirror them without duplicating the
-    // magic number in 6+ places.
+    // Nope reaction window = 5s per chain step (odd parity cancels,
+    // even parity commits). Future peek shows the next 3 cards for 3s
+    // after the Nope window, and bombs are revealed to all for 3s.
+    // Constants are public so hosted services and the client mirror them.
     // ──────────────────────────────────────────────────────────────
     /// <summary>Per-turn budget. Mirrors <see cref="TurnClockService.TurnTimeLimitSeconds"/>.</summary>
     public const int TurnTimeLimitSeconds = 10;
 
-    /// <summary>Nope chain window after every action card (Attack/Skip/Shuffle/Favor/Future).</summary>
-    public const int NopeWindowSeconds = 10;
+    /// <summary>Nope chain window after every action card — 5s per reaction step.</summary>
+    public const int NopeWindowSeconds = 5;
 
-    /// <summary>Future peek lifetime (auto-close + reset parent timer).</summary>
-    public const int FuturePeekSeconds = 10;
+    /// <summary>Future peek lifetime (3s) after the 5s Nope window resolves.</summary>
+    public const int FuturePeekSeconds = 3;
+
+    /// <summary>Bomb reveal duration shown to all players before defuse/death resolves.</summary>
+    public const int BombRevealSeconds = 3;
 
     /// <summary>Favor / Combo picker (target + card) timeout. Auto-picks random card on expiry.</summary>
     public const int PickerTimeoutSeconds = 10;
@@ -236,51 +237,59 @@ public class GameService(
             }
         }
 
-        // When dealCards=true, first give each player 1 defuse card.
-        // Then we'll either:
-        // - Deal 4 random cards to players NOT in customHands
-        // - Apply custom hand to players IN customHands
+        // ── Step 2 of the dealing protocol ────────────────────────────
+        // Take the 5 "cứu" cards out FIRST (before shuffling), and give
+        // exactly 1 to each of the N players. The single leftover cứu goes
+        // back into the deck pool so it may be dealt in the 4 random cards.
+        // Give each player exactly ONE defuse-class card ("cứu", including
+        // the 5 combo variants — any of them saves from a bomb). The single
+        // leftover defuse-class card is NOT dealt into a second hand; it goes
+        // back into the deck before the shuffle so it can be drawn later.
+        var defusePool = new List<string>();
+        if (dealCards)
+        {
+            for (var i = state.Deck.Count - 1; i >= 0; i--)
+            {
+                if (IsDefuseClass(state.Deck[i]))
+                {
+                    defusePool.Add(state.Deck[i]);
+                    state.Deck.RemoveAt(i);
+                }
+            }
+        }
+        var leftoverDefuse = defusePool.Count > players.Count
+            ? defusePool[0]
+            : null;
+        if (leftoverDefuse is not null) defusePool.Remove(leftoverDefuse);
+        for (var i = defusePool.Count - 1; i > 0; i--)
+        {
+            var j = Random.Shared.Next(i + 1);
+            (defusePool[i], defusePool[j]) = (defusePool[j], defusePool[i]);
+        }
+
         foreach (var p in players)
         {
             var hand = new List<string>();
-
-            if (dealCards)
+            if (dealCards && defusePool.Count > 0)
             {
-                string defuseToGive;
-                var defuseIdx = -1;
-                for (var i = 0; i < state.Deck.Count; i++)
-                {
-                    if (IsDefuseClass(state.Deck[i])) { defuseIdx = i; break; }
-                }
-                if (defuseIdx >= 0)
-                {
-                    defuseToGive = state.Deck[defuseIdx];
-                    state.Deck.RemoveAt(defuseIdx);
-                }
-                else
-                {
-                    defuseToGive = CardCatalog.RollDefuseVariant();
-                }
-                hand.Add(defuseToGive);
+                hand.Add(defusePool[^1]);
+                defusePool.RemoveAt(defusePool.Count - 1);
             }
-
             state.Hands[p.Id] = hand;
             state.Alive[p.Id] = true;
             state.DiedAt[p.Id] = null;
             state.TurnsTaken[p.Id] = 0;
             state.CardsPlayed[p.Id] = 0;
         }
+        // The 1 leftover cứu joins the deck pool BEFORE the shuffle.
+        state.Deck.AddRange(defusePool);
+        if (leftoverDefuse is not null) state.Deck.Add(leftoverDefuse);
 
-        // ── Draw 4 random cards per player ────────────────────────────
-        //
-        // The 4-card deal must SKIP defuse-class cards: every player already
-        // got exactly one defuse in the loop above, and the protocol says
-        // "each player ends up with exactly 1 cứu + 4 random action cards".
-        // Dealing a second defuse would hand some players two lives while
-        // others have one, which breaks the bomb economy the deck composition
-        // is built around (N+1 defuses for N players).
-        //
-        // The leftover defuse simply stays in the deck and can be drawn later.
+        // ── Step 4: deal 4 random cards per player ────────────────────
+        // Deals from the TOP of the shuffled deck (Deck[^1]), preserving the
+        // exact server-side draw order for DrawCardAsync / Future / Shuffle.
+        // The 1 leftover "cứu" stays in the deck — it is NOT dealt into the
+        // 4 random cards (every player already holds exactly 1 cứu).
         void DealRandomCards(string playerId, int count)
         {
             for (var i = 0; i < count; i++)
@@ -290,8 +299,7 @@ public class GameService(
                 {
                     if (!IsDefuseClass(state.Deck[d])) { pickIdx = d; break; }
                 }
-                if (pickIdx < 0) break; // deck exhausted (or only defuses left)
-
+                if (pickIdx < 0) break;
                 state.Hands[playerId].Add(state.Deck[pickIdx]);
                 state.Deck.RemoveAt(pickIdx);
             }
@@ -422,12 +430,11 @@ public class GameService(
             }
         }
 
-        // Re-insert bombs at random positions — but ONLY for the normal
-        // (non-pinned) flow. When the tester pinned a deck order the bombs
-        // are already exactly where they put them and must stay there.
-        //
-        // `stashBombs` holds the bombs we pulled out before dealing, so the
-        // deck ends up with exactly the number of bombs it started with.
+        // ── Step 5: insert all N - 1 bombs at random positions ───────
+        // The deck list is stored BOTTOM-first (DrawCardAsync pops Deck[^1]),
+        // so `pos` is a uniform insertion index over the remaining deck.
+        // Server persists this exact order; every subsequent draw removes
+        // from the tail, keeping draw order in sync with Future / Shuffle.
         if (!pinDeckOrder)
         {
             var bombsRemaining = stashBombs + state.Deck.Count(b => b == CardCatalog.Bomb);
@@ -822,7 +829,7 @@ public class GameService(
                 // Nope window lets opponents cancel the peek, but the turn
                 // never advances as part of the card's own effect.
                 QueueNopeWindow(gs, memberId, CardCatalog.Future, skipTurnAdvance: true);
-                _futurePeek.Register(room.Id, DateTime.UtcNow + FuturePeekLifetime);
+
                 result.Toast = $"Xem trước 3 lá.";
                 break;
 
@@ -890,8 +897,9 @@ public class GameService(
         // "any 2 / any 3" (mixed types OK). When playerCount >= 5, the spec
         // wants same-type only (per the user-confirmed cascade: small games
         // can mix, large games revert to the strict same-type combo rule).
-        var aliveCount = gs.Alive.Values.Count(v => v);
-        var comboIsMix = aliveCount < 5;
+        // Combo 2-same and 3-same always require identical card types
+        // (enforced by CardCatalog.DetectCombo); no mixed-type fallback.
+        var comboIsMix = false;
 
         switch (combo)
         {
@@ -922,7 +930,10 @@ public class GameService(
                     result.Toast = "Đối thủ không hợp lệ hoặc không còn bài.";
                     break;
                 }
-                // Phase 1: target chosen, now show the shuffled hand for the actor to pick.
+                // Step 1 of combo 2-same: hide the target's entire hand, shuffle a
+        // copy face-up for the actor, and flip the chosen card face-up before
+        // transferring it. The real hand is only mutated once the pick arrives.
+        // Phase 1: target chosen, now show the shuffled hand for the actor to pick.
                 if (string.IsNullOrEmpty(discardPickKey))
                 {
                     // Shuffle a copy for the actor to choose from. The actual hand
@@ -1668,9 +1679,11 @@ public class GameService(
             gs.Alive[memberId] = false;
             gs.DiedAt[memberId] = DateTime.UtcNow;
             gs.AttackCounter = 0;
+            // Bomb ALSO goes into the discard pile when the player dies.
             // Move the dead player's hand to the discard pile so the cards
             // aren't floating in limbo, and advance the turn so the next
             // alive player actually gets the clock.
+            gs.DiscardPile.Add(CardCatalog.Bomb);
             if (gs.Hands.TryGetValue(memberId, out var deadHand2))
             {
                 gs.DiscardPile.AddRange(deadHand2);
@@ -2116,8 +2129,13 @@ public class GameService(
         else
         {
             // The player keeps their turn (peek-style card such as Future).
-            // Their turn budget was already consumed by the 10s Nope window,
-            // so re-arm the clock — otherwise the turn-clock service would
+            // The 3s Future peek lifetime starts NOW (after the 5s Nope window),
+            // so register the expiry from this moment for the sweeper.
+            if (pending.CardKey == CardCatalog.Future && gs.FuturePeek is not null)
+            {
+                _futurePeek.Register(roomId, DateTime.UtcNow + FuturePeekLifetime);
+            }
+            // Re-arm the turn clock — otherwise the turn-clock service would
             // instantly auto-draw for them the moment the window closed.
             if (gs.EndedAt is null)
             {

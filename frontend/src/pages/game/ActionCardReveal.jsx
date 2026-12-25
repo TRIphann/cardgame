@@ -1,17 +1,18 @@
-// ActionCardReveal — 3D card flip rendered in the centre of the screen.
+// ActionCardReveal — centre-screen reveal of a played action / Nope card.
 //
-// Visual stack (back to front):
-//   1. Glow halo (pulsing aura tinted by card color)
-//   2. 3D card flying from deck → centre with full Y-flip
-//   3. Label below with Nope countdown
-//
-// Animation drive bằng anime.js:
-//   • Halo: pulse loop scale + opacity
-//   • Card: arc-flight keyframes + rotateY flip
-//   • Label: pop in
-//   • Exit: scale + opacity fade-out
-//
-// CSS keyframes giữ làm fallback.
+// GPU-only motion: the card wrapper is pinned at left:0/top:0 and moved
+// exclusively with translate3d/scale/rotate keyframes. The previous
+// version animated `left`/`top` every frame (layout thrash → the
+// "plastic, jerky" feel) and animated `filter: brightness` on the
+// flipping inner (expensive repaint). Both are gone:
+//   • flight  = translateX/translateY/scale/rotate on the wrapper
+//   • punch   = scale pulse on the wrapper (no filter animation)
+//   • inner   = static rotateY(180deg) so the FRONT face is visible
+//     from mount (see bugfix note below); the pulse gives the flip feel
+//     without a 3D spin that can strand the card face-down.
+//   • halo    = centred with translate inside its own keyframes so
+//     anime.js never drops a CSS translate(-50%,-50%).
+//   • label   = full-width centred strip; only translateY/opacity.
 
 import React, { useEffect, useRef, useState } from "react";
 import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
@@ -19,14 +20,12 @@ import { getCardLabel } from "./cardLabels.js";
 import { getAnime, preloadAnime } from "@shared/animation/useAnimeFx.js";
 
 const FLIP_MS = 720;
-// HOLD_MS removed (was 5000): every action is now a 10s unified budget.
-// The card flips in, shows for EXIT_MS, then fades out — no more 5s lock.
-// The 10s turn timer / Nope window continues to count independently in
-// the header / picker so the player can still react to the played card.
 const HOLD_MS = 0;
 const EXIT_MS = 400;
 const CARD_W = 220;
 const CARD_H = 314;
+const HALO_W = CARD_W * 1.5;
+const HALO_H = CARD_H * 1.5;
 
 const HALO_COLOR = {
   attack: "rgba(255, 88, 88, 0.55)",
@@ -48,159 +47,110 @@ export function ActionCardReveal({
 }) {
   const [show, setShow] = useState(true);
   const [phase, setPhase] = useState("in");
-  const haloRef  = useRef(null);
-  const cardRef  = useRef(null);
-  const innerRef = useRef(null);
+  const haloRef = useRef(null);
+  const cardRef = useRef(null);
   const labelRef = useRef(null);
 
   useEffect(() => { preloadAnime(); }, []);
 
-  // Drive the in/hold/out phase transitions. The `key` prop on
-  // <ActionCardReveal> (set to `${at}::${chain}::${cardKey}` in GamePage)
-  // forces a remount on every new card — so we don't need a module-level
-  // mutex here. The previous code used a module-level `_activeInstance`
-  // flag, but that flag was only cleared on unmount, which created a
-  // window where a NEW reveal mounted while an OLD timer was still
-  // finishing — the new reveal saw the flag set and called `setShow(false)`,
-  // rendering nothing while the player waited up to 6s for any feedback.
-  // Removing the flag fixes the "card reveals blank / face-down when a new
-  // card is played during the action window" symptom.
+  // `key` on <ActionCardReveal> (set in GamePage) forces a remount per
+  // new card, so mount-only timers are correct here.
   useEffect(() => {
     const t1 = setTimeout(() => setPhase("hold"), FLIP_MS);
     const t2 = setTimeout(() => setPhase("out"), FLIP_MS + HOLD_MS);
     const t3 = setTimeout(() => setShow(false), FLIP_MS + HOLD_MS + EXIT_MS);
-    return () => {
-      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
-    };
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
   }, []);
 
-  // Anime.js driven animation
   useEffect(() => {
-    if (!show || !cardRef.current || !haloRef.current || !innerRef.current) return undefined;
+    if (!show || !cardRef.current || !haloRef.current) return undefined;
     if (typeof window === "undefined") return undefined;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
 
     let cancelled = false;
-    let instances = [];
+    const instances = [];
 
-    (async () => {
-      try {
-        const animate = await getAnime();
+    getAnime().then((animate) => {
+      if (cancelled || !cardRef.current) return;
+      const card = cardRef.current;
+      const halo = haloRef.current;
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const endX = vw / 2 - CARD_W / 2;
+      const endY = vh / 2 - CARD_H / 2;
+      const cx = vw / 2;
+      const cy = vh / 2;
+
+      let startX = endX, startY = endY, inFlight = false;
+      if (originRect && originRect.width && originRect.height) {
+        startX = originRect.left + (originRect.width - CARD_W) / 2;
+        startY = originRect.top + (originRect.height - CARD_H) / 2;
+        inFlight = true;
+      }
+      const apexX = (startX + endX) / 2;
+      const apexY = Math.min(startY, endY) - 90;
+
+      // Halo: centred via translate in every keyframe.
+      instances.push(animate(halo, {
+        keyframes: [
+          { translateX: cx - HALO_W / 2, translateY: cy - HALO_H / 2, scale: 0.5, opacity: 0, duration: 0 },
+          { translateX: cx - HALO_W / 2, translateY: cy - HALO_H / 2, scale: 1.15, opacity: 0.9, duration: 500, ease: "outExpo" },
+          { translateX: cx - HALO_W / 2, translateY: cy - HALO_H / 2, scale: 1, opacity: 0.7, duration: 300, ease: "outQuad" },
+        ],
+      }));
+
+      if (inFlight) {
+        // Arc flight — transform only, never left/top.
+        instances.push(animate(card, {
+          keyframes: [
+            { translateX: startX, translateY: startY, scale: 0.6, rotate: -6, opacity: 0, duration: 0 },
+            { translateX: startX, translateY: startY, scale: 0.85, rotate: -6, opacity: 1, duration: 120, ease: "outCubic" },
+            { translateX: apexX, translateY: apexY, scale: 1.08, rotate: 2, duration: 320, ease: "outCubic" },
+            { translateX: endX, translateY: endY, scale: 1.04, rotate: 0, duration: FLIP_MS - 440, ease: "inOutCubic" },
+            // Landing punch (replaces the old filter-brightness pulse
+            // on the inner — scale only, so the card never repaints
+            // its filter chain and the face never flickers).
+            { translateX: endX, translateY: endY, scale: 0.96, duration: 110, ease: "outQuad" },
+            { translateX: endX, translateY: endY, scale: 1, duration: 160, ease: "outBack" },
+          ],
+        }));
+      } else {
+        instances.push(animate(card, {
+          keyframes: [
+            { translateX: endX, translateY: endY, scale: 0.4, opacity: 0, duration: 0 },
+            { translateX: endX, translateY: endY, scale: 1.08, opacity: 1, duration: 340, ease: "outBack" },
+            { translateX: endX, translateY: endY, scale: 1, duration: 160, ease: "outQuad" },
+          ],
+        }));
+      }
+
+      if (labelRef.current) {
+        instances.push(animate(labelRef.current, {
+          keyframes: [
+            { translateY: 18, opacity: 0, duration: 0 },
+            { translateY: 0, opacity: 1, duration: 420, delay: FLIP_MS - 120, ease: "outBack" },
+          ],
+        }));
+      }
+
+      // Exit — transform/opacity only.
+      const exitId = setTimeout(() => {
         if (cancelled) return;
-
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const endX = vw / 2 - CARD_W / 2;
-        const endY = vh / 2 - CARD_H / 2;
-
-        let startX = endX, startY = endY, inFlight = false;
-        if (originRect && originRect.width && originRect.height) {
-          startX = originRect.left + (originRect.width - CARD_W) / 2;
-          startY = originRect.top + (originRect.height - CARD_H) / 2;
-          inFlight = true;
-        }
-
-        const apexX = (startX + endX) / 2;
-        const apexY = Math.min(startY, endY) - 90;
-
-        const card  = cardRef.current;
-        const inner = innerRef.current;
-        const halo  = haloRef.current;
-
-        // Halo: pulse loop from start.
-        instances.push(animate(halo, {
-          scale:   [0.5, 1.4, 1.1],
-          opacity: [0, 0.9, 0.7],
-          duration: 800,
-          ease:    "outExpo",
+        instances.push(animate(card, {
+          translateX: endX, translateY: endY, scale: 0.78, opacity: 0,
+          duration: EXIT_MS, ease: "inQuad",
         }));
         instances.push(animate(halo, {
-          scale:    [1.1, 1.4, 1.1],
-          opacity:  [0.7, 0.4, 0.7],
-          duration: 1500,
-          delay:    800,
-          loop:     true,
-          alternate: true,
-          ease:     "inOutSine",
+          translateX: cx - HALO_W / 2, translateY: cy - HALO_H / 2, scale: 1.5, opacity: 0,
+          duration: EXIT_MS, ease: "outQuad",
         }));
-
-        if (inFlight) {
-          // Card: arc-flight via keyframes
-          instances.push(animate(card, {
-            keyframes: [
-              { left: `${startX}px`, top: `${startY}px`, scale: 0.85, ease: "inOutSine" },
-              { left: `${apexX}px`,  top: `${apexY}px`,  scale: 1.1,  ease: "outQuad" },
-              { left: `${endX}px`,   top: `${endY}px`,   scale: 1,    ease: "inQuad" },
-            ],
-            duration: FLIP_MS,
-            ease:     "linear",
-          }));
-        } else {
-          // Pop in
-          instances.push(animate(card, {
-            scale:    [0.4, 1.1, 1],
-            opacity:  [0, 1],
-            duration: 460,
-            ease:     "outBack",
-          }));
-        }
-
-        // Flip Y at FLIP_MS / 2 (mid-flight) — independent of position.
-        // Use a subtle scale + brightness pulse instead of a full 3D flip
-        // so the player doesn't get disoriented by the spinning card.
-        // BUGFIX-2026-09-16: keep rotateY locked at 180deg throughout the
-        // pulse. Use a STRING value instead of `[180, 180]` because the
-        // array form is treated as a no-op by anime.js when start === end
-        // — leaving the inner's transform string unset, which lets the
-        // browser fall back to the LITERAL back-of-card image. A plain
-        // string is always written into `style.transform`, so the inline
-        // rotateY(180deg) survives every subsequent scale / filter pulse.
-        instances.push(animate(inner, {
-          scale:    [1, 0.85, 1],
-          rotateY:  "180deg",
-          filter:   ["brightness(1)", "brightness(1.6)", "brightness(1)"],
-          duration: 380,
-          delay:    FLIP_MS * 0.45,
-          ease:     "inOutQuad",
-        }));
-
-        // Label pop-in
         if (labelRef.current) {
-          instances.push(animate(labelRef.current, {
-            opacity:   [0, 1],
-            scale:     [0.7, 1.04, 1],
-            translateY: [20, 0],
-            duration:  500,
-            delay:     FLIP_MS,
-            ease:      "outBack",
-          }));
+          instances.push(animate(labelRef.current, { opacity: 0, duration: 180, ease: "outQuad" }));
         }
-
-        // Exit at phase="out"
-        const cleanupExit = () => {
-          if (cancelled) return;
-          if (card) {
-            animate(card, {
-              opacity: [1, 0],
-              scale:   [1, 0.7],
-              duration: EXIT_MS,
-              ease:     "outQuad",
-            });
-          }
-          if (halo) {
-            animate(halo, {
-              opacity: [0.7, 0],
-              scale:   [1, 1.6],
-              duration: EXIT_MS,
-              ease:     "outQuad",
-            });
-          }
-        };
-        const exitId = setTimeout(cleanupExit, FLIP_MS + HOLD_MS);
-        instances.push({ cancel: () => clearTimeout(exitId) });
-      } catch (_) { /* */ }
-    })();
+      }, FLIP_MS + HOLD_MS);
+      instances.push({ cancel: () => clearTimeout(exitId) });
+    }).catch(() => { /* */ });
 
     return () => {
       cancelled = true;
@@ -214,19 +164,6 @@ export function ActionCardReveal({
   const url = cardImageUrl(safeCardKey);
   const meta = getCardLabel(safeCardKey);
   const haloColor = HALO_COLOR[safeCardKey] || HALO_COLOR.general;
-
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 720;
-  const endX = vw / 2 - CARD_W / 2;
-  const endY = vh / 2 - CARD_H / 2;
-
-  const cssVars = {
-    "--card-w": `${CARD_W}px`,
-    "--card-h": `${CARD_H}px`,
-    "--halo-color": haloColor,
-  };
-
-  const wrapperClass = `card-flip card-flip--anime${phase === "out" ? " card-flip--out" : ""}`;
   const remainingSec = nopeRemainingMs != null ? Math.max(0, nopeRemainingMs / 1000) : null;
 
   return (
@@ -235,37 +172,28 @@ export function ActionCardReveal({
         <div
           ref={haloRef}
           className="card-flip-halo card-flip-halo--anime"
-          style={{ ...cssVars, left: `${endX + CARD_W / 2}px`, top: `${endY + CARD_H / 2}px` }}
+          style={{
+            left: 0, top: 0,
+            width: HALO_W, height: HALO_H,
+            background: `radial-gradient(ellipse, ${haloColor} 0%, transparent 60%)`,
+            opacity: 0, willChange: "transform, opacity",
+          }}
         />
         <div
           ref={cardRef}
-          className={wrapperClass}
+          className="card-flip card-flip--anime"
           style={{
-            ...cssVars,
-            left: `${endX}px`,
-            top: `${endY}px`,
-            width: `${CARD_W}px`,
-            height: `${CARD_H}px`,
+            left: 0, top: 0,
+            width: CARD_W, height: CARD_H,
             transformStyle: "preserve-3d",
+            willChange: "transform, opacity",
           }}
           aria-label={`${byMemberName || ""} vừa dùng ${meta.label}`}
         >
-          {/* BUGFIX-2026-09-16: explicit rotateY(180deg) so the FRONT face
-              is visible from mount. Without this the inner stays at
-              rotateY(0) which shows the LITERAL back-of-card image (the
-              user called this "the reveal shows face-down instead of the
-              played card"). The CSS keyframe animation that would flip the
-              inner 0→180 is disabled by the `--anime` class — the JS
-              pulse animation never rotates the inner, so the static
-              rotateY(0) state was the only thing visible. Setting the
-              inline transform to 180deg makes the front face the one
-              facing the camera while still keeping the JS scale/brightness
-              pulse animation working. */}
-          <div
-            ref={innerRef}
-            className="card-flip__inner"
-            style={{ transform: "rotateY(180deg)" }}
-          >
+          {/* Static rotateY(180deg): front face visible from mount.
+              The previous inner scale/filter pulse is replaced by the
+              wrapper landing punch above, so no JS touches this node. */}
+          <div className="card-flip__inner" style={{ transform: "rotateY(180deg)" }}>
             <div className="card-flip__face card-flip__face--back">
               <img src={cardImageUrl("back")} alt="" draggable={false} />
             </div>
@@ -276,7 +204,7 @@ export function ActionCardReveal({
         </div>
       </div>
       {phase !== "out" && (
-        <div ref={labelRef} className="card-flip-label">
+        <div ref={labelRef} className="card-flip-label card-flip-label--anime" style={{ opacity: 0, willChange: "transform, opacity" }}>
           <span>
             {byMemberName || (isNopeChain ? "Ai đó" : "Bạn")}
             {isNopeChain

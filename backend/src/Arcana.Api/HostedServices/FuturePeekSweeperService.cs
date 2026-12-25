@@ -22,11 +22,9 @@ namespace Arcana.Api.HostedServices;
 /// </para>
 ///
 /// <para>
-/// The lifetime is <c>PeekLifetime</c> (13s): 5s nope window + 8s view time.
-/// The poll interval is <c>PollIntervalMs</c> (10s), giving a ≤10s grace
-/// window for a 13s peek. Rooms with an active peek are swept as soon as
-/// they appear in the registry — the 10s tick is the max delay, not a
-/// guaranteed delay.
+/// The lifetime is <c>PeekLifetime</c> (3s) counted from the moment the
+/// 5s Nope window resolves, not from play time. Poll interval is 1s, so a
+/// peek is auto-cleared within at most 1s of its 3s expiry.
 /// </para>
 /// </summary>
 public sealed class FuturePeekSweeperService(
@@ -35,16 +33,15 @@ public sealed class FuturePeekSweeperService(
     ILogger<FuturePeekSweeperService> logger) : BackgroundService
 {
     /// <summary>How often this loop scans the registry for expired entries.</summary>
-    private const int PollIntervalMs = 10_000;
+    private const int PollIntervalMs = 1_000;
 
     /// <summary>When a Firestore quota error fires, back off this many ms.</summary>
     private const int QuotaBackoffMs = 300_000;
 
     /// <summary>
     /// Total lifetime of a Future peek before the sweeper wipes it.
-    /// Unified 10s rule: the Future modal runs on the same 10s budget as
-    /// every other picker (Nope window, Favor target/card, Combo, Bomb
-    /// placement). Mirrors GameService.FuturePeekSeconds.
+    /// 3s peek lifetime after the 5s Nope window resolves.
+    /// Mirrors GameService.FuturePeekSeconds.
     /// </summary>
     public static readonly TimeSpan PeekLifetime = TimeSpan.FromSeconds(GameService.FuturePeekSeconds);
 

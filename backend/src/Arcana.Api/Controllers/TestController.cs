@@ -1,3 +1,4 @@
+using Arcana.Api.Filters;
 using Arcana.Application.Abstractions;
 using Arcana.Application.Services;
 using Arcana.Domain.Entities;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Arcana.Api.Controllers;
 
 [ApiController]
+[TestOnlyEnvironment]
 [Route("api/test")]
 public class TestController(
     GameService gameService,

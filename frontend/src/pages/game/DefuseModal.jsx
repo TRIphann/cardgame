@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { FxBurst } from "./FxBurst.jsx";
 import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
 import { getAnime, preloadAnime } from "@shared/animation/useAnimeFx.js";
+import { useModalA11y } from "@shared/hooks/useModalA11y.js";
 
 const SLOTS = [
   { idx: 1, label: "Trên cùng", sub: "Rút tiếp", tint: "#ff8a7a" },
@@ -47,27 +48,14 @@ export function DefuseModal({ onConfirm, onSkip }) {
 
   useEffect(() => { preloadAnime(); }, []);
 
+  // Corner sparkle bursts: sparse enough (2.6s) to read as ambient
+  // glints without continuously mounting ~25 animated nodes.
   useEffect(() => {
-    const id = setInterval(() => setTickKey((k) => k + 1), 1400);
+    const id = setInterval(() => setTickKey((k) => k + 1), 2600);
     return () => clearInterval(id);
   }, []);
 
-  // ESC
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" || e.key === "Esc") onSkip?.();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onSkip]);
-
-  // focus trap
-  useEffect(() => {
-    const el = modalRef.current;
-    if (!el) return;
-    const focusable = el.querySelectorAll('button:not([disabled])');
-    focusable[0]?.focus();
-  }, []);
+  useModalA11y(modalRef, { onEscape: onSkip });
 
   // Anime.js entry + loops
   useEffect(() => {
@@ -92,12 +80,12 @@ export function DefuseModal({ onConfirm, onSkip }) {
           }));
         }
 
-        // Danger pulse loop
+        // Danger pulse — bounded repeats, then rests (no forever loops).
         if (dangerRef.current) {
           instances.push(animate(dangerRef.current, {
             opacity: [0.7, 1, 0.7],
             duration: 1400,
-            loop: true,
+            loop: 3,
             alternate: true,
             ease: "inOutSine",
           }));
@@ -112,13 +100,15 @@ export function DefuseModal({ onConfirm, onSkip }) {
             duration:   480,
             ease:       "outBack",
           }));
-          // Persistent gentle shake
+          // Gentle shake — a few bounded trembles after entry, then still.
+          // (A forever loop here meant the modal node wrote transforms
+          // on every frame for the modal's whole lifetime.)
           instances.push(animate(modalRef.current, {
             translateX: [0, -1.5, 1.5, -1, 1, 0],
             translateY: [0, -1, 1, 0],
             duration:   1200,
             delay:      480,
-            loop:       true,
+            loop:       2,
             ease:       "inOutSine",
           }));
         }
@@ -137,7 +127,7 @@ export function DefuseModal({ onConfirm, onSkip }) {
             rotate: [0, -3, 3, 0],
             duration: 1600,
             delay: 800,
-            loop: true,
+            loop: 3,
             alternate: true,
             ease: "inOutSine",
           }));
@@ -158,7 +148,7 @@ export function DefuseModal({ onConfirm, onSkip }) {
             rotate:  [0, 360],
             duration: 3500,
             delay:    900,
-            loop:     true,
+            loop:     1,
             alternate: true,
             ease:     "linear",
           }));
@@ -172,12 +162,14 @@ export function DefuseModal({ onConfirm, onSkip }) {
             opacity: [0.9, 0],
             duration: 1600,
             delay:    500 + i * 280,
-            loop:     true,
+            loop:     2,
             ease:     "outCubic",
           }));
         });
 
-        // Slot stagger entry
+        // Slot stagger entry. On complete, clear the inline transform
+        // anime.js leaves behind so the CSS :hover transition can own
+        // the slot's transform afterwards (hover is pure CSS now).
         const slots = slotRefs.current.filter(Boolean);
         slots.forEach((s, i) => {
           instances.push(animate(s, {
@@ -187,6 +179,7 @@ export function DefuseModal({ onConfirm, onSkip }) {
             duration:  520,
             delay:     350 + i * 80,
             ease:      "outBack",
+            onComplete: () => { s.style.transform = ""; s.style.opacity = ""; },
           }));
         });
       } catch (_) { /* */ }
@@ -198,32 +191,8 @@ export function DefuseModal({ onConfirm, onSkip }) {
     };
   }, []);
 
-  // Slot hover effect
-  const onSlotHover = (idx, isEnter) => {
-    if (typeof window === "undefined") return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-    const slot = slotRefs.current[idx];
-    if (!slot) return;
-    getAnime().then((animate) => {
-      if (!slot) return;
-      if (isEnter) {
-        animate(slot, {
-          translateY: -6,
-          scale:    1.06,
-          duration: 240,
-          ease:     "outBack",
-        });
-      } else {
-        animate(slot, {
-          translateY: 0,
-          scale: 1,
-          duration: 320,
-          ease: "outElastic(1, .6)",
-        });
-      }
-    }).catch(() => { /* */ });
-  };
+  // Slot hover is pure CSS (.defuse-slot:hover + transition) — no JS
+  // per-hover animation competing with the entry timeline.
 
   return (
     <div
@@ -290,8 +259,8 @@ export function DefuseModal({ onConfirm, onSkip }) {
                 ref={(el) => { slotRefs.current[s.idx] = el; }}
                 type="button"
                 className={`defuse-slot${isSelected ? " defuse-slot--selected" : ""}`}
-                onMouseEnter={() => { setSelectedSlot(s.idx); onSlotHover(s.idx, true); }}
-                onMouseLeave={() => { setSelectedSlot(null); onSlotHover(s.idx, false); }}
+                onMouseEnter={() => setSelectedSlot(s.idx)}
+                onMouseLeave={() => setSelectedSlot(null)}
                 onClick={() => onConfirm(s.idx)}
                 aria-label={`Vị trí ${s.idx}: ${s.label || s.sub}`}
               >
@@ -307,8 +276,8 @@ export function DefuseModal({ onConfirm, onSkip }) {
             ref={(el) => { slotRefs.current[RANDOM_SLOT.idx] = el; }}
             type="button"
             className={`defuse-slot defuse-slot--random${selectedSlot === RANDOM_SLOT.idx ? " defuse-slot--selected" : ""}`}
-            onMouseEnter={() => { setSelectedSlot(RANDOM_SLOT.idx); onSlotHover(RANDOM_SLOT.idx, true); }}
-            onMouseLeave={() => { setSelectedSlot(null); onSlotHover(RANDOM_SLOT.idx, false); }}
+            onMouseEnter={() => setSelectedSlot(RANDOM_SLOT.idx)}
+            onMouseLeave={() => setSelectedSlot(null)}
             onClick={() => onConfirm(RANDOM_SLOT.idx)}
             aria-label="Đặt bom ở vị trí ngẫu nhiên"
           >

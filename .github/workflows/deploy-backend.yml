@@ -14,11 +14,8 @@ name: Deploy Backend (Render)
 # (RENDER_DEPLOY_HOOK_URL_STAGING).
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - 'render.yaml'
+  # No push trigger: Render auto-deploys from main (render.yaml autoDeploy).
+  # This workflow is the single manual/release path so pushes never deploy twice.
   release:
     types: [published]
   workflow_dispatch:

@@ -6,7 +6,6 @@
 .draw-source-glow {
   position: fixed; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,215,130,0.7) 0%, transparent 65%);
-  filter: blur(14px);
   animation: draw-source-pulse 520ms ease-out forwards;
   pointer-events: none; z-index: 198;
 }
@@ -124,8 +123,7 @@
 .fp-card__halo {
   position: absolute; inset: -20px; border-radius: 20px;
   background: radial-gradient(ellipse, rgba(154,120,255,0.35), transparent 65%);
-  filter: blur(12px);
-  animation: fp-halo-breathe 1.8s ease-in-out infinite; z-index: -1;
+  animation: fp-halo-breathe 1.8s ease-in-out 1 forwards; z-index: -1;
 }
 @keyframes fp-halo-breathe {
   0%,100% { opacity: 0.5; transform: scale(0.95); }
@@ -201,7 +199,7 @@
   position: absolute; width: 8px; height: 8px; border-radius: 50%;
   background: radial-gradient(circle, #ffeb6b, #ff4242);
   box-shadow: 0 0 12px rgba(255,100,60,0.9), 0 0 24px rgba(255,200,100,0.6);
-  animation: bomb-spark-pre 1.6s cubic-bezier(0.16,0.78,0.36,1) infinite;
+  animation: bomb-spark-pre 1.6s cubic-bezier(0.16,0.78,0.36,1) 1 forwards;
   animation-delay: var(--delay, 0ms);
 }
 @keyframes bomb-spark-pre {
@@ -233,8 +231,7 @@
 .bomb-reveal__outer-glow {
   position: absolute; inset: -100px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,100,60,0.55), transparent 65%);
-  filter: blur(18px);
-  animation: bomb-outer-glow 1.4s ease-in-out infinite; z-index: -1;
+  animation: bomb-outer-glow 1.4s ease-in-out 1 forwards; z-index: -1;
 }
 @keyframes bomb-outer-glow {
   0%,100% { opacity: 0.6; transform: scale(0.9); }
@@ -260,7 +257,7 @@
 .bomb-reveal__pulse-ring {
   position: absolute; inset: -16px; border-radius: 50%;
   border: 2px solid rgba(255,100,60,0.7);
-  animation: bomb-pulse 1.4s ease-out infinite; pointer-events: none;
+  animation: bomb-pulse 1.4s ease-out 1 forwards; pointer-events: none;
 }
 @keyframes bomb-pulse {
   0%   { opacity: 0.8; transform: scale(0.9); }
@@ -283,7 +280,7 @@
   text-align: center; white-space: nowrap;
   padding: 10px 24px;
   background: rgba(20,5,15,0.92); border: 2px solid rgba(255,100,60,0.75);
-  border-radius: 14px; backdrop-filter: blur(12px);
+  border-radius: 14px; backdrop-filter: 0px;
   box-shadow: 0 12px 32px rgba(0,0,0,0.7), 0 0 32px rgba(255,100,60,0.4);
   animation: bomb-label-pop 400ms cubic-bezier(0.16,1.08,0.34,1) forwards;
 }
@@ -311,7 +308,7 @@
   position: absolute; left: -200px; top: -200px;
   width: 400px; height: 400px; border-radius: 50%;
   border: 3px solid rgba(255,100,60,0.7);
-  animation: bomb-ring 3.2s ease-out infinite;
+  animation: bomb-ring 3.2s ease-out 1 forwards;
   box-shadow: 0 0 24px rgba(255,100,60,0.5);
 }
 @keyframes bomb-ring {
@@ -358,17 +355,16 @@
 }
 .bomb-explode--core { animation: bomb-fireball 2.4s cubic-bezier(0.55,0.06,0.68,0.19) forwards; }
 @keyframes bomb-fireball {
-  0%   { transform: translate(-50%,-50%) scale(0); opacity: 1; filter: blur(2px) brightness(1.2); }
-  20%  { transform: translate(-50%,-50%) scale(1.5); opacity: 1; filter: blur(0) brightness(1.4); }
-  60%  { transform: translate(-50%,-50%) scale(2.6); opacity: 0.7; filter: blur(8px); }
-  100% { transform: translate(-50%,-50%) scale(3.4); opacity: 0; filter: blur(20px); }
+  0%   { transform: translate(-50%,-50%) scale(0); opacity: 1; filter: 0px brightness(1.2); }
+  20%  { transform: translate(-50%,-50%) scale(1.5); opacity: 1; filter: 0px brightness(1.4); }
+  60%  { transform: translate(-50%,-50%) scale(2.6); opacity: 0.7; filter: 0px; }
+  100% { transform: translate(-50%,-50%) scale(3.4); opacity: 0; filter: 0px; }
 }
 .bomb-explode__core-inner {
   position: absolute; left: -200px; top: -200px;
   width: 400px; height: 400px; border-radius: 50%;
   background: radial-gradient(circle at 40% 40%,
     #fffacd 0%, #ffeb6b 15%, #ff8a4a 40%, #ff3030 60%, rgba(120,10,10,0.6) 80%, transparent 95%);
-  filter: blur(3px);
 }
 .bomb-explode__ring {
   position: absolute; left: -200px; top: -200px;
@@ -408,7 +404,6 @@
 .bomb-explode__puff {
   position: absolute; width: 80px; height: 80px; border-radius: 50%;
   background: radial-gradient(circle, rgba(80,60,80,0.7), rgba(40,30,50,0.4) 50%, transparent 70%);
-  filter: blur(10px);
   animation: bomb-puff 2s cubic-bezier(0.16,1,0.3,1) forwards;
   animation-delay: var(--delay, 120ms);
 }
@@ -424,7 +419,7 @@
   pointer-events: none;
   padding: 14px 28px;
   background: rgba(20,5,10,0.92); border: 2px solid rgba(255,100,60,0.75);
-  border-radius: 16px; backdrop-filter: blur(12px);
+  border-radius: 16px; backdrop-filter: 0px;
   box-shadow: 0 12px 40px rgba(0,0,0,0.7), 0 0 40px rgba(255,100,60,0.4);
   animation: bomb-label-rise 1.6s ease-out forwards;
 }
@@ -436,7 +431,7 @@
 .bomb-explode-label__glyph {
   font-size: 64px;
   filter: drop-shadow(0 0 24px rgba(255,100,60,0.95));
-  animation: bomb-glyph-bounce 0.8s ease-in-out infinite;
+  animation: bomb-glyph-bounce 0.8s ease-in-out 1 forwards;
 }
 @keyframes bomb-glyph-bounce {
   0%,100% { transform: rotate(-6deg) scale(1); }
@@ -466,7 +461,7 @@
   width:  calc(var(--card-w) * 1.5);
   height: calc(var(--card-h) * 1.5);
   background: radial-gradient(ellipse, var(--halo-color, rgba(255,215,160,0.55)) 0%, transparent 60%);
-  filter: blur(32px); opacity: 0.9;
+  filter: 0px; opacity: 0.9;
   pointer-events: none; z-index: 239;
   animation: card-flip-halo-pulse 1.8s ease-in-out forwards;
 }
@@ -539,7 +534,7 @@
   animation: card-flip-label-rise 720ms cubic-bezier(0.34,1.56,0.64,1) both;
   padding: 8px 22px;
   background: rgba(20,12,40,0.55); border-radius: 999px;
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: 0px; -webkit-backdrop-filter: 0px;
   border: 1px solid rgba(255,215,160,0.2);
 }
 .card-flip-label__count {
@@ -612,7 +607,7 @@
 .fx-burst__flash {
   position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%;
   background: radial-gradient(circle, var(--fx-color, #ffd86b) 0%, var(--fx-accent, #a4f2dc) 50%, transparent 80%);
-  animation: burst-flash 0.5s ease-out forwards; filter: blur(10px); pointer-events: none;
+  animation: burst-flash 0.5s ease-out forwards; filter: 0px; pointer-events: none;
 }
 @keyframes burst-flash {
   0%   { transform: scale(0); opacity: 1; }
@@ -651,7 +646,6 @@
   position: absolute; left: -120px; top: -4px;
   width: 240px; height: 8px; border-radius: 4px;
   background: var(--fx-color, #ffd86b);
-  filter: blur(4px);
   animation: burst-beam 0.6s ease-out forwards;
   box-shadow: 0 0 16px var(--fx-color, #ffd86b), 0 0 32px var(--fx-color, #ffd86b);
   pointer-events: none; animation-delay: 0.05s;
@@ -660,7 +654,6 @@
   position: absolute; left: -4px; top: -120px;
   width: 8px; height: 240px; border-radius: 4px;
   background: var(--fx-accent, #a4f2dc);
-  filter: blur(4px);
   animation: burst-beam 0.6s ease-out forwards;
   box-shadow: 0 0 16px var(--fx-accent, #a4f2dc), 0 0 32px var(--fx-accent, #a4f2dc);
   pointer-events: none; animation-delay: 0.1s;
@@ -685,7 +678,7 @@
   }
 }
 .fx-burst__streak {
-  position: absolute; width: 40px; height: 2px; border-radius: 1px; filter: blur(2px);
+  position: absolute; width: 40px; height: 2px; border-radius: 1px; filter: 0px;
   animation: burst-streak 0.6s cubic-bezier(0.16,1,0.3,1) forwards;
   box-shadow: 0 0 8px currentColor, 0 0 16px currentColor;
   pointer-events: none;

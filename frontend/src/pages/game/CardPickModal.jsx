@@ -21,6 +21,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
 import { getCardLabel } from "./cardLabels.js";
+import { useModalA11y } from "@shared/hooks/useModalA11y.js";
 
 // Mirrors GameService.PickerTimeoutSeconds (10). Picker = Favor target,
 // Favor card, Combo 2/3 target/card, Bomb placement. Every picker the
@@ -43,14 +44,7 @@ export function CardPickModal({
   const titleId = "cpm-title";
   const [timeLeft, setTimeLeft] = useState(PICKER_TIMEOUT_SEC);
 
-  // A11Y: ESC key + focus trap + role="dialog".
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" || e.key === "Esc") onCancel?.();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onCancel]);
+  useModalA11y(modalRef, { onEscape: onCancel });
 
   // Reset countdown whenever the modal opens (candidates become non-null).
   useEffect(() => {
@@ -76,33 +70,6 @@ export function CardPickModal({
     onCancel?.();
     return undefined;
   }, [timeLeft, candidates, autoPick, onCancel]);
-
-  // A11Y: ESC key + focus trap + role="dialog".
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" || e.key === "Esc") onCancel?.();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onCancel]);
-
-  useEffect(() => {
-    const el = modalRef.current;
-    if (!el) return;
-    const focusable = el.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    first?.focus();
-    const trap = (e) => {
-      if (e.key !== "Tab") return;
-      if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
-    };
-    el.addEventListener("keydown", trap);
-    return () => el.removeEventListener("keydown", trap);
-  }, []);
 
   // Early return AFTER all hooks — if there's nothing to pick, the parent
   // will simply not render this modal in the next frame.
