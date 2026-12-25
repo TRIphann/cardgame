@@ -29,8 +29,13 @@ describe('Step 7 locked — game route performance & lobby code', () => {
     expect(read('pages/styles/game.css')).not.toContain('infinite');
   });
 
-  it('LobbyPage shows the real room code immediately (no dots placeholder)', () => {
-    expect(read('pages/lobby/LobbyPage.jsx')).not.toContain('••••••');
+  it('LobbyPage hides the room code by default behind the eye toggle', () => {
+    const lobby = read('pages/lobby/LobbyPage.jsx');
+    // Hidden by default: dots placeholder + eye toggle button.
+    expect(lobby).toContain('••••••');
+    expect(lobby).toContain('code-visibility');
+    expect(lobby).toContain('setCodeVisible');
+    expect(lobby).toMatch(/useState\(false\)[\s\S]*codeVisible/);
   });
 
   it('GamePage mirrors 5s Nope window and 3s Future peek', () => {

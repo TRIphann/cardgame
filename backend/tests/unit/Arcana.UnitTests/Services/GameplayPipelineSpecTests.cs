@@ -421,9 +421,12 @@ public class GameplayPipelineSpecTests
     }
 
     [Fact]
-    public void LobbyPage_ShowsRealRoomCodeImmediately()
+    public void LobbyPage_HidesRoomCodeUntilEyeToggle()
     {
         var jsx = ReadFrontend("pages/lobby/LobbyPage.jsx");
-        Assert.DoesNotContain("••••••", jsx);
+        // Hidden by default ("••••••"); the eye toggle reveals the real code.
+        Assert.Contains("••••••", jsx);
+        Assert.Contains("code-visibility", jsx);
+        Assert.Contains("codeVisible", jsx);
     }
 }

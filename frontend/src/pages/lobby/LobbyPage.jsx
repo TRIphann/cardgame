@@ -77,6 +77,10 @@ export default function LobbyPage() {
   const { t } = useI18n();
   const settings = useSettings();
 
+  // Room code starts hidden ("••••••"); the eye toggle reveals the real
+  // code on demand. Never auto-reveal: shoulder-surfing is a real concern
+  // when a player shares their screen.
+  const [codeVisible, setCodeVisible] = useState(false);
   const [copyState, setCopyState]     = useState("idle"); // 'idle' | 'copied'
 
   // Game-mode carousel state. Persist across re-renders but not across
@@ -148,9 +152,18 @@ export default function LobbyPage() {
     return pollingRoomTs >= realtimeRoomTs ? pollingRoom : realtimeRoom;
   }, [realtimeRoom, pollingRoom, realtimeRoomTs, pollingRoomTs]);
 
-  // Prefer server code, fall back to session code. The real code is
-  // shown immediately (locked by gamePerformanceLocked + e2e specs).
+  // Prefer server code, fall back to session code.
   const displayCode = room?.code || session?.roomCode || "";
+  const hasRealCode = /^[A-Z0-9]{6}$/.test(displayCode);
+  // Hidden by default: render dots, not the code, until the eye is toggled.
+  // While pending (no real code yet) render empty — there is nothing to hide.
+  const showCode = codeVisible && hasRealCode;
+
+  // Re-hide the code whenever the room changes so a revealed code never
+  // leaks into the next room's lobby.
+  useEffect(() => {
+    setCodeVisible(false);
+  }, [roomId]);
 
   // Merge local-only avatar choice and isHost status from session.
   const localAvatar = session?.avatar;
@@ -545,8 +558,27 @@ export default function LobbyPage() {
         <div className="invite-card">
           <p className="invite-label">{t("lobby.inviteCode")}</p>
           <div className="invite-code-row">
-            <span className="invite-code" id="invite-code">
-              {displayCode}
+            <button
+              type="button"
+              className="code-visibility"
+              aria-pressed={codeVisible}
+              aria-label="Ẩn/hiện mã phòng"
+              disabled={!hasRealCode}
+              onClick={() => setCodeVisible((v) => !v)}
+            >
+              <span className="eye-icon" data-state={codeVisible ? "visible" : "hidden"} aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="eye-open" width="20" height="20">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+                  <circle cx="12" cy="12" r="3" fill="currentColor"/>
+                </svg>
+                <svg viewBox="0 0 24 24" className="eye-closed" width="20" height="20">
+                  <path d="M3 3l18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                  <path d="M2 12s3.5-7 10-7c2.4 0 4.4.9 6 1.9M22 12s-3.5 7-10 7c-2.4 0-4.4-.9-6-1.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+                </svg>
+              </span>
+            </button>
+            <span className={`invite-code${showCode ? "" : " is-hidden"}`} id="invite-code">
+              {showCode ? displayCode : hasRealCode ? "••••••" : displayCode}
             </span>
             <button
               type="button"
