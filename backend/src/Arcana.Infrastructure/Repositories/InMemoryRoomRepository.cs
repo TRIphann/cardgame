@@ -21,6 +21,11 @@ public sealed class InMemoryRoomRepository(IRoomCache? roomCache) : ITestRoomRep
     private readonly ConcurrentDictionary<string, Room> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _codeToRoomId = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _codeLock = new();
+    // Guards every read/clone/mutation of a stored Room. Without it,
+    // TryJoinRoomAsync's Members.Add races CloneRoom's foreach in
+    // GetByIdAsync and throws "Collection was modified" (500 under
+    // parallel joins — caught by the deep-automation concurrency spec).
+    private readonly object _roomLock = new();
     private readonly IRoomCache? _roomCache = roomCache;
 
     public InMemoryRoomRepository() : this(null) { }
@@ -32,17 +37,23 @@ public sealed class InMemoryRoomRepository(IRoomCache? roomCache) : ITestRoomRep
         // mutation like DrawCardAsync's `hand.Add(drawn)` would leak into the
         // next read, producing the "hands vanish" symptom when a concurrent
         // tick observes a partially-mutated state.
-        _rooms.TryGetValue(id, out var room);
-        return Task.FromResult(room is null ? null : CloneRoom(room));
+        lock (_roomLock)
+        {
+            _rooms.TryGetValue(id, out var room);
+            return Task.FromResult(room is null ? null : CloneRoom(room));
+        }
     }
 
     public Task<Room?> GetByCodeAsync(string code, CancellationToken ct = default)
     {
-        if (_codeToRoomId.TryGetValue(code, out var roomId) && _rooms.TryGetValue(roomId, out var room))
+        lock (_roomLock)
         {
-            return Task.FromResult<Room?>(room);
+            if (_codeToRoomId.TryGetValue(code, out var roomId) && _rooms.TryGetValue(roomId, out var room))
+            {
+                return Task.FromResult<Room?>(CloneRoom(room));
+            }
+            return Task.FromResult<Room?>(null);
         }
-        return Task.FromResult<Room?>(null);
     }
 
     public Task<bool> TryReserveCodeAsync(string code, string roomId, CancellationToken ct = default)
@@ -59,55 +70,64 @@ public sealed class InMemoryRoomRepository(IRoomCache? roomCache) : ITestRoomRep
 
     public Task CreateAsync(Room room, CancellationToken ct = default)
     {
-        _rooms[room.Id] = CloneRoom(room);
+        lock (_roomLock)
+        {
+            _rooms[room.Id] = CloneRoom(room);
+        }
         return Task.CompletedTask;
     }
 
     public Task<Room?> TryJoinRoomAsync(string roomId, RoomMember member, CancellationToken ct = default)
     {
-        if (!_rooms.TryGetValue(roomId, out var room))
-            return Task.FromResult<Room?>(null);
-
-        if (room.Status != RoomStatus.Waiting)
-            return Task.FromResult<Room?>(null);
-
-        if (room.Members.Count >= room.MaxPlayers)
-            return Task.FromResult<Room?>(null);
-
-        if (room.Members.Any(m => m.Id == member.Id))
-            return Task.FromResult<Room?>(null);
-
-        var newMember = new RoomMember
+        lock (_roomLock)
         {
-            Id = member.Id,
-            Name = member.Name,
-            IsHost = member.IsHost,
-            IsReady = member.IsReady,
-            JoinedAt = member.JoinedAt,
-            LastSeenAt = member.LastSeenAt,
-            IsOnline = member.IsOnline,
-            IsBot = member.IsBot,
-        };
-        room.Members.Add(newMember);
-        _rooms[roomId] = room;
+            if (!_rooms.TryGetValue(roomId, out var room))
+                return Task.FromResult<Room?>(null);
 
-        // Return a clone so the caller can't mutate the cached room.
-        return Task.FromResult<Room?>(CloneRoom(room));
+            if (room.Status != RoomStatus.Waiting)
+                return Task.FromResult<Room?>(null);
+
+            if (room.Members.Count >= room.MaxPlayers)
+                return Task.FromResult<Room?>(null);
+
+            if (room.Members.Any(m => m.Id == member.Id))
+                return Task.FromResult<Room?>(null);
+
+            var newMember = new RoomMember
+            {
+                Id = member.Id,
+                Name = member.Name,
+                IsHost = member.IsHost,
+                IsReady = member.IsReady,
+                JoinedAt = member.JoinedAt,
+                LastSeenAt = member.LastSeenAt,
+                IsOnline = member.IsOnline,
+                IsBot = member.IsBot,
+            };
+            room.Members.Add(newMember);
+            _rooms[roomId] = room;
+
+            // Return a clone so the caller can't mutate the cached room.
+            return Task.FromResult<Room?>(CloneRoom(room));
+        }
     }
 
     public Task<Room?> RemoveMemberAsync(string roomId, string memberId, CancellationToken ct = default)
     {
-        if (!_rooms.TryGetValue(roomId, out var room))
-            return Task.FromResult<Room?>(null);
+        lock (_roomLock)
+        {
+            if (!_rooms.TryGetValue(roomId, out var room))
+                return Task.FromResult<Room?>(null);
 
-        var member = room.Members.FirstOrDefault(m => m.Id == memberId);
-        if (member == null)
-            return Task.FromResult<Room?>(null);
+            var member = room.Members.FirstOrDefault(m => m.Id == memberId);
+            if (member == null)
+                return Task.FromResult<Room?>(null);
 
-        room.Members.Remove(member);
-        _rooms[roomId] = room;
+            room.Members.Remove(member);
+            _rooms[roomId] = room;
 
-        return Task.FromResult<Room?>(room);
+            return Task.FromResult<Room?>(room);
+        }
     }
 
     public Task<RoomMember?> UpdateMemberFieldAsync(
@@ -117,46 +137,52 @@ public sealed class InMemoryRoomRepository(IRoomCache? roomCache) : ITestRoomRep
         DateTime? lastSeenAt,
         CancellationToken ct = default)
     {
-        if (!_rooms.TryGetValue(roomId, out var room))
-            return Task.FromResult<RoomMember?>(null);
+        lock (_roomLock)
+        {
+            if (!_rooms.TryGetValue(roomId, out var room))
+                return Task.FromResult<RoomMember?>(null);
 
-        var member = room.Members.FirstOrDefault(m => m.Id == memberId);
-        if (member == null)
-            return Task.FromResult<RoomMember?>(null);
+            var member = room.Members.FirstOrDefault(m => m.Id == memberId);
+            if (member == null)
+                return Task.FromResult<RoomMember?>(null);
 
-        if (isReady.HasValue)
-            member.IsReady = isReady.Value;
-        if (lastSeenAt.HasValue)
-            member.LastSeenAt = lastSeenAt.Value;
+            if (isReady.HasValue)
+                member.IsReady = isReady.Value;
+            if (lastSeenAt.HasValue)
+                member.LastSeenAt = lastSeenAt.Value;
 
-        _rooms[roomId] = room;
-        return Task.FromResult<RoomMember?>(member);
+            _rooms[roomId] = room;
+            return Task.FromResult<RoomMember?>(member);
+        }
     }
 
     public Task<int> MarkStaleMembersOfflineAsync(string roomId, TimeSpan offlineAfter, CancellationToken ct = default)
     {
-        if (!_rooms.TryGetValue(roomId, out var room))
-            return Task.FromResult(0);
-
-        var cutoff = DateTime.UtcNow - offlineAfter;
-        int marked = 0;
-
-        foreach (var member in room.Members)
+        lock (_roomLock)
         {
-            if (!member.IsOnline)
-                continue;
+            if (!_rooms.TryGetValue(roomId, out var room))
+                return Task.FromResult(0);
 
-            if (member.LastSeenAt < cutoff)
+            var cutoff = DateTime.UtcNow - offlineAfter;
+            int marked = 0;
+
+            foreach (var member in room.Members)
             {
-                member.IsOnline = false;
-                marked++;
+                if (!member.IsOnline)
+                    continue;
+
+                if (member.LastSeenAt < cutoff)
+                {
+                    member.IsOnline = false;
+                    marked++;
+                }
             }
+
+            if (marked > 0)
+                _rooms[roomId] = room;
+
+            return Task.FromResult(marked);
         }
-
-        if (marked > 0)
-            _rooms[roomId] = room;
-
-        return Task.FromResult(marked);
     }
 
     public Task<bool> UpdateRoomCodeAsync(string roomId, string code, CancellationToken ct = default)
@@ -190,37 +216,47 @@ public sealed class InMemoryRoomRepository(IRoomCache? roomCache) : ITestRoomRep
         RoomStatus? status,
         CancellationToken ct = default)
     {
-        if (!_rooms.TryGetValue(roomId, out var room))
-            return Task.FromResult<Room?>(null);
+        lock (_roomLock)
+        {
+            if (!_rooms.TryGetValue(roomId, out var room))
+                return Task.FromResult<Room?>(null);
 
-        // Defensive clone: callers (e.g. GameService.PersistAsync) keep mutating
-        // the original `gameState` for several lines after this call (turn-clock
-        // arming, broadcast prep, etc.). Without cloning here, those mutations
-        // would silently leak into the cached GameState and confuse subsequent
-        // reads — including BotService's clone-on-read, which would observe a
-        // half-mutated state and drop/clear hands for other players.
-        if (gameState != null)
-            room.GameState = CloneGameState(gameState);
-        if (status.HasValue)
-            room.Status = status.Value;
+            // Defensive clone: callers (e.g. GameService.PersistAsync) keep mutating
+            // the original `gameState` for several lines after this call (turn-clock
+            // arming, broadcast prep, etc.). Without cloning here, those mutations
+            // would silently leak into the cached GameState and confuse subsequent
+            // reads — including BotService's clone-on-read, which would observe a
+            // half-mutated state and drop/clear hands for other players.
+            if (gameState != null)
+                room.GameState = CloneGameState(gameState);
+            if (status.HasValue)
+                room.Status = status.Value;
 
-        _rooms[roomId] = room;
+            _rooms[roomId] = room;
 
-        // CRITICAL: Sync to IRoomCache so BotService (which reads from cache) sees the updated game state.
-        // Without this, BotService's TickAsync() sees stale data and skips this room.
-        _roomCache?.Set(roomId, room);
+            // CRITICAL: Sync to IRoomCache so BotService (which reads from cache) sees the updated game state.
+            // Without this, BotService's TickAsync() sees stale data and skips this room.
+            _roomCache?.Set(roomId, room);
 
-        return Task.FromResult<Room?>(room);
+            // Return the live stored room (not a clone): GameService's
+            // pipeline and the locked GameplayPipelineSpecTests rely on
+            // identity between the returned GameState and the stored one.
+            // The race fix is the lock above, not a change of aliasing.
+            return Task.FromResult<Room?>(room);
+        }
     }
 
     public Task<IReadOnlyList<Room>> GetAllPlayingAsync(CancellationToken ct = default)
     {
-        var playing = _rooms.Values
-            .Where(r => r.Status == RoomStatus.Playing && r.GameState != null)
-            .Select(CloneRoom)
-            .ToList();
+        lock (_roomLock)
+        {
+            var playing = _rooms.Values
+                .Where(r => r.Status == RoomStatus.Playing && r.GameState != null)
+                .Select(CloneRoom)
+                .ToList();
 
-        return Task.FromResult<IReadOnlyList<Room>>(playing);
+            return Task.FromResult<IReadOnlyList<Room>>(playing);
+        }
     }
 
     /// <summary>
@@ -228,8 +264,11 @@ public sealed class InMemoryRoomRepository(IRoomCache? roomCache) : ITestRoomRep
     /// </summary>
     public void ClearAll()
     {
-        _rooms.Clear();
-        _codeToRoomId.Clear();
+        lock (_roomLock)
+        {
+            _rooms.Clear();
+            _codeToRoomId.Clear();
+        }
     }
 
     /// <summary>
