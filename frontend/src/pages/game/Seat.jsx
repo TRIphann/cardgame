@@ -57,17 +57,24 @@ function SeatImpl({ member, gs }, ref) {
       // comes from the `.game-seat--current::after` CSS pulse, and
       // the scale punch reads as the same "you're up" cue.
       instances.push(animate(rootRef.current, {
-        scale:    [1, 1.06, 1],
-        duration: 640,
-        ease: "outExpo",
+        keyframes: [
+          { scale: 1, translateY: 0, duration: 0 },
+          { scale: 1.045, translateY: -2, duration: 200, ease: "outQuad" },
+          { scale: 1, translateY: 0, duration: 300, ease: "outExpo" },
+        ],
+        duration: 500,
       }));
 
       if (avatarRef.current) {
         instances.push(animate(avatarRef.current, {
-          scale:   [1, 1.18, 1],
-          rotate:  [0, -8, 8, 0],
-          duration: 700,
-          ease:    "outElastic(1, .7)",
+          keyframes: [
+            { scale: 1, rotate: 0, duration: 0 },
+            { scale: 1.16, rotate: -7, duration: 160, ease: "outQuad" },
+            { scale: 1.04, rotate: 5, duration: 170, ease: "inOutSine" },
+            { scale: 1.08, rotate: -3, duration: 140, ease: "inOutSine" },
+            { scale: 1, rotate: 0, duration: 180, ease: "outExpo" },
+          ],
+          duration: 650,
         }));
       }
     }).catch(() => { /* */ });

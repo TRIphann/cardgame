@@ -22,20 +22,23 @@ export function FxScreenShake({ active, intensity = "md", durationMs = 600 }) {
 
     getAnime().then((animate) => {
       if (cancelled || !rootRef.current) return;
-      // Build keyframes with decreasing amplitude (damped oscillation).
-      const N = 10;
-      const keyframes = [];
-      for (let i = 0; i < N; i += 1) {
-        const decay = 1 - i / N;
-        const x = (Math.random() * 2 - 1) * amp * decay;
-        const y = (Math.random() * 2 - 1) * amp * decay;
-        keyframes.push({ translateX: x, translateY: y });
-      }
-      keyframes.push({ translateX: 0, translateY: 0 });
+      // Damped oscillation with alternating sign (coherent shake, not
+      // random jitter) + a tiny rotation for punch. Deterministic
+      // pattern reads as impact; pure random looked like a glitch.
+      const steps = [
+        [-1, 0.9], [1, -0.7], [-0.7, 0.5], [0.5, -0.35], [-0.25, 0.18], [0, 0],
+      ];
+      const seg = durationMs / steps.length;
+      const keyframes = steps.map(([sx, sy], i) => ({
+        translateX: sx * amp,
+        translateY: sy * amp * 0.6,
+        rotate: sx * amp * 0.045,
+        duration: Math.round(seg * (i === 0 ? 0.7 : 1.15)),
+        ease: i === 0 ? "outQuad" : "inOutSine",
+      }));
       animInstance = animate(rootRef.current, {
         keyframes,
         duration: durationMs,
-        ease: "linear",
       });
     }).catch(() => { /* */ });
 

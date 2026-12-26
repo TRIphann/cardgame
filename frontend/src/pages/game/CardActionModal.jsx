@@ -67,7 +67,7 @@ export function CardActionModal({
             scale:     [0.85, 1.04, 1],
             translateY: [40, 0],
             duration:  460,
-            ease:      "outBack",
+            ease:      "outExpo",
           }));
         }
 
@@ -110,7 +110,7 @@ export function CardActionModal({
             opacity:  [0, 1],
             duration: 560,
             delay:    240,
-            ease:     "outBack",
+            ease:     "outExpo",
           }));
           instances.push(animate(glyphRef.current, {
             scale:    [1, 1.15, 1],

@@ -91,36 +91,31 @@ export function DefuseModal({ onConfirm, onSkip }) {
           }));
         }
 
-        // Modal pop-in with shake
+        // Modal pop-in with shake. Entry is a single timeline so the
+        // tremble keys ride the SAME transform writes as scale/Y —
+        // no second instance fighting for the transform.
         if (modalRef.current) {
           instances.push(animate(modalRef.current, {
-            opacity:    [0, 1],
-            scale:      [0.7, 1.05, 1],
-            translateY: [30, 0],
-            duration:   480,
-            ease:       "outBack",
-          }));
-          // Gentle shake — a few bounded trembles after entry, then still.
-          // (A forever loop here meant the modal node wrote transforms
-          // on every frame for the modal's whole lifetime.)
-          instances.push(animate(modalRef.current, {
-            translateX: [0, -1.5, 1.5, -1, 1, 0],
-            translateY: [0, -1, 1, 0],
-            duration:   1200,
-            delay:      480,
-            loop:       2,
-            ease:       "inOutSine",
+            keyframes: [
+              { opacity: 0, scale: 0.72, translateX: 0, translateY: 34, duration: 0 },
+              { opacity: 1, scale: 1.04, translateX: -2, translateY: 0, duration: 320, ease: "outExpo" },
+              { scale: 1, translateX: 2, translateY: -2, duration: 90, ease: "outQuad" },
+              { scale: 1, translateX: -1.2, translateY: 1, duration: 80, ease: "inOutSine" },
+              { scale: 1, translateX: 1, translateY: -1, duration: 80, ease: "inOutSine" },
+              { scale: 1, translateX: 0, translateY: 0, duration: 110, ease: "outQuad" },
+            ],
+            duration: 680,
           }));
         }
 
         // Bomb icon: pulse
         if (bombRef.current) {
           instances.push(animate(bombRef.current, {
-            scale:   [0.4, 1.15, 1],
+            scale:   [0.4, 1.12, 1],
             opacity: [0, 1],
-            duration: 600,
-            delay:    200,
-            ease:     "outBack",
+            duration: 560,
+            delay:    180,
+            ease:     "outExpo",
           }));
           instances.push(animate(bombRef.current, {
             scale: [1, 1.1, 1],
@@ -173,12 +168,13 @@ export function DefuseModal({ onConfirm, onSkip }) {
         const slots = slotRefs.current.filter(Boolean);
         slots.forEach((s, i) => {
           instances.push(animate(s, {
-            opacity:   [0, 1],
-            translateY: [16, 0],
-            scale:     [0.6, 1.05, 1],
-            duration:  520,
-            delay:     350 + i * 80,
-            ease:      "outBack",
+            keyframes: [
+              { opacity: 0, translateY: 18, scale: 0.82, duration: 0 },
+              { opacity: 1, translateY: 0, scale: 1.03, duration: 300, ease: "outExpo" },
+              { opacity: 1, translateY: 0, scale: 1, duration: 140, ease: "outQuad" },
+            ],
+            duration: 440,
+            delay:     320 + i * 70,
             onComplete: () => { s.style.transform = ""; s.style.opacity = ""; },
           }));
         });

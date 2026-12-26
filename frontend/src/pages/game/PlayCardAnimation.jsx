@@ -7,7 +7,7 @@ import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
 import { FxBurst } from "./FxBurst.jsx";
 import { getAnime, preloadAnime } from "@shared/animation/useAnimeFx.js";
 
-const FLIGHT_MS = 620;
+const FLIGHT_MS = 580; // card touchdown moment (FxBurst anchor)
 const CARD_W = 96;
 const CARD_H = 137;
 
@@ -39,7 +39,8 @@ export function PlayCardAnimation({ sourceRect, cardKey, targetRect, onComplete 
     const startY = sourceRect.top + sourceRect.height / 2;
     const endX = targetRect ? targetRect.left + targetRect.width / 2 : startX;
     const endY = targetRect ? targetRect.top + targetRect.height / 2 : startY;
-    const apexLift = 70;
+    const dist = Math.hypot(endX - startX, endY - startY);
+    const apexLift = Math.min(110, Math.max(40, dist * 0.14));
 
     getAnime().then((animate) => {
       if (cancelled || !cardRef.current) return;
@@ -47,15 +48,17 @@ export function PlayCardAnimation({ sourceRect, cardKey, targetRect, onComplete 
       card.style.left = "0px";
       card.style.top = "0px";
 
+      // 120 emerge + 270 rise + 190 descend (= FLIGHT_MS touchdown)
+      // + 110 settle-fade = 690ms total.
       inst = animate(card, {
         keyframes: [
           { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: -7, scale: 0.86, opacity: 0, duration: 0 },
-          { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: -7, scale: 1.02, opacity: 1, duration: 140, ease: "outCubic" },
-          { translateX: (startX + endX) / 2 - CARD_W / 2, translateY: Math.min(startY, endY) - apexLift - CARD_H / 2, rotate: -3, scale: 1.06, duration: 280, ease: "outCubic" },
-          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 2, scale: 0.92, duration: FLIGHT_MS - 420, ease: "inOutCubic" },
-          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 0, scale: 0.7, opacity: 0, duration: 120, ease: "inQuad" },
+          { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: -7, scale: 1.02, opacity: 1, duration: 120, ease: "outQuad" },
+          { translateX: (startX + endX) / 2 - CARD_W / 2, translateY: Math.min(startY, endY) - apexLift - CARD_H / 2, rotate: -3, scale: 1.06, duration: 270, ease: "outQuint" },
+          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 2, scale: 0.94, duration: FLIGHT_MS - 390, ease: "inOutQuart" },
+          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 0, scale: 0.74, opacity: 0, duration: 110, ease: "inCubic" },
         ],
-        duration: FLIGHT_MS,
+        duration: FLIGHT_MS + 110,
         onComplete: () => { if (!doneRef.current) { doneRef.current = true; onCompleteRef.current?.(); } },
       });
 
@@ -101,7 +104,7 @@ export function PlayCardAnimation({ sourceRect, cardKey, targetRect, onComplete 
       >
         <img src={cardImageUrl(cardKey)} alt="" draggable={false} />
       </div>
-      <FxBurst anchor={{ x: endX, y: endY }} fxKey={cardKey} size="lg" id={`play-${cardKey}-${startX}`} delayMs={FLIGHT_MS - 160} />
+      <FxBurst anchor={{ x: endX, y: endY }} fxKey={cardKey} size="lg" id={`play-${cardKey}-${startX}`} delayMs={FLIGHT_MS - 60} />
     </>
   );
 }
