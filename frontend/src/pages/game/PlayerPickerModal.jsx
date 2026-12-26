@@ -7,7 +7,8 @@
 // nothing). Combo picks still filter out 0-card targets (combo always
 // steals something — leaving them off the list avoids click confusion).
 
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
+import { useModalA11y } from "@shared/hooks/useModalA11y.js";
 
 export function PlayerPickerModal({
   title = "Chọn đối thủ",
@@ -20,36 +21,7 @@ export function PlayerPickerModal({
 }) {
   const modalRef = useRef(null);
   const titleId = "ppm-title";
-
-  // A11Y: ESC closes the modal.
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" || e.key === "Esc") onCancel?.();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onCancel]);
-
-  // Focus trap inside the modal.
-  useEffect(() => {
-    const el = modalRef.current;
-    if (!el) return;
-    const focusable = el.querySelectorAll(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    first?.focus();
-    const trap = (e) => {
-      if (e.key !== "Tab") return;
-      if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
-    };
-    el.addEventListener("keydown", trap);
-    return () => el.removeEventListener("keydown", trap);
-  }, []);
+  useModalA11y(modalRef, { onEscape: onCancel });
 
   // Combo picks filter 0-card opponents; Favor picks show everyone so the
   // player can SEE who has cards (and gets a friendly toast if they pick

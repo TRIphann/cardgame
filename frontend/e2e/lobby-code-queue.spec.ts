@@ -73,14 +73,19 @@ test.describe('Lobby code reveal — session queue regression', () => {
     await page.goto(`${WEB_URL}/lobby`);
     await page.waitForLoadState('networkidle');
 
-    // The eye starts closed → masked.
+    // Spec: the code starts HIDDEN ("••••••"); the eye reveals it on demand.
     const codeEl = page.locator('#invite-code');
     await expect(codeEl).toBeVisible({ timeout: 10_000 });
-    await expect(codeEl).toHaveText('••••••');
+    await expect(codeEl).toHaveText('••••••', { timeout: 10_000 });
+    await expect(page.locator('.code-visibility')).toBeEnabled();
 
-    // Open the eye → the REAL code appears (this is what was broken).
+    // Clicking the eye reveals the REAL code.
     await page.locator('.code-visibility').click();
     await expect(codeEl).toHaveText(room.code, { timeout: 10_000 });
+
+    // Clicking again hides it back.
+    await page.locator('.code-visibility').click();
+    await expect(codeEl).toHaveText('••••••', { timeout: 10_000 });
 
     // Copy button must be enabled once a real code is present.
     await expect(page.locator('.copy-button')).toBeEnabled({ timeout: 10_000 });
@@ -108,7 +113,7 @@ test.describe('Lobby code reveal — session queue regression', () => {
 
     // …and must NEVER render a bogus code while waiting.
     const codeEl = page.locator('#invite-code');
-    await expect(codeEl).toHaveText('••••••');
+    await expect(codeEl).toHaveText('');
     // The copy button stays disabled while there is no real code.
     await expect(page.locator('.copy-button')).toBeDisabled();
   });
@@ -125,6 +130,8 @@ test.describe('Lobby code reveal — session queue regression', () => {
     await page.locator('#create-button').dblclick();
     await page.waitForURL(/\/lobby/, { timeout: 15_000 });
 
+    // Code starts hidden; the eye reveals the real 6-char code.
+    await expect(page.locator('#invite-code')).toHaveText('••••••', { timeout: 15_000 });
     await page.locator('.code-visibility').click();
     await expect(page.locator('#invite-code')).toHaveText(/^[A-Z0-9]{6}$/, { timeout: 15_000 });
     await expect(page.locator('.copy-button')).toBeEnabled({ timeout: 10_000 });

@@ -53,9 +53,12 @@ export function FxScreenShake({ active, intensity = "md", durationMs = 600 }) {
       className={`fx-shake fx-shake--${intensity} fx-shake--anime`}
       style={{
         position: "fixed",
-        inset: 0,
+        // Oversized by 24px on every side so the shake translate never
+        // reveals the viewport edge behind the vignette.
+        inset: -24,
         pointerEvents: "none",
         zIndex: 230,
+        willChange: "transform",
       }}
       aria-hidden="true"
     />

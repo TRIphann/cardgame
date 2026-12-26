@@ -1,3 +1,4 @@
+using Arcana.Api.Filters;
 using Arcana.Application.Abstractions;
 using Arcana.Application.Game;
 using Arcana.Application.Services;
@@ -12,6 +13,7 @@ namespace Arcana.Api.Controllers;
 /// Allows setting bot hands, controlling bot speed, and triggering bot actions.
 /// </summary>
 [ApiController]
+[TestOnlyEnvironment]
 [Route("api/test/bots")]
 public class TestBotController(
     GameService gameService,

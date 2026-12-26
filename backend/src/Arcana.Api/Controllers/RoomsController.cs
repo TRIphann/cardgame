@@ -7,6 +7,7 @@ using Arcana.Domain.Entities;
 using Arcana.Domain.Repositories;
 using Arcana.Shared.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Arcana.Api.Controllers;
 
@@ -42,6 +43,7 @@ public class RoomsController(
     }
 
     [HttpPost]
+    [EnableRateLimiting("public-write")]
     public async Task<ActionResult<RoomDto>> Create([FromBody] CreateRoomRequest request, CancellationToken ct)
     {
         var room = await _roomService.CreateRoomAsync(request.HostName, ct);
@@ -49,6 +51,7 @@ public class RoomsController(
     }
 
     [HttpPost("join")]
+    [EnableRateLimiting("public-write")]
     public async Task<ActionResult<RoomDto>> Join([FromBody] JoinRoomRequest request, CancellationToken ct)
     {
         var room = await _roomService.JoinRoomAsync(request.Code, request.PlayerName, ct);

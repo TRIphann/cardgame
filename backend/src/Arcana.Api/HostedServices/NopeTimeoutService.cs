@@ -1,4 +1,5 @@
 using Arcana.Application.Abstractions;
+using Arcana.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,10 +22,10 @@ public sealed class NopeTimeoutService(
     ILogger<NopeTimeoutService> logger) : BackgroundService
 {
     /// <summary>How often this loop scans for stale Nope windows.</summary>
-    private const int PollIntervalMs = 500;
+    private const int PollIntervalMs = 250;
 
-    /// <summary>Total window length — unified 10s rule, mirrors GameService.NopeWindowSeconds.</summary>
-    public const int NopeWindowSeconds = 10;
+    /// <summary>Total window length — 5s Nope reaction window, mirrors GameService.NopeWindowSeconds.</summary>
+    public const int NopeWindowSeconds = GameService.NopeWindowSeconds;
 
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly INopeWindowRegistry _registry = registry;

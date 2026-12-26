@@ -8,6 +8,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { getCardLabel } from "./cardLabels.js";
+import { useModalA11y } from "@shared/hooks/useModalA11y.js";
 
 // Mirrors GameService.PickerTimeoutSeconds (10).
 const PICKER_TIMEOUT_SEC = 10;
@@ -19,7 +20,6 @@ export function ComboSelectionModal({
   onCancel,        // () => void
 }) {
   const modalRef = useRef(null);
-  const [, setTick] = useState(0);
   const [timeLeft, setTimeLeft] = useState(PICKER_TIMEOUT_SEC);
 
   // Auto-cancel after the unified 10s picker timeout.
@@ -32,30 +32,15 @@ export function ComboSelectionModal({
     };
   }, [onCancel]);
 
-  // Pulse animation for the modal
-  useEffect(() => {
-    const id = setInterval(() => setTick(t => t + 1), 2000);
-    return () => clearInterval(id);
-  }, []);
+  // (Removed a dead 2s tick interval that re-rendered the modal but
+  // drove no visual — the timer above is the only clock needed.)
 
   const cardLabel = getCardLabel(cardKey);
   const canDoTwo = comboCounts.two >= 2;
   const canDoThree = comboCounts.three >= 3;
   const canDoFive = comboCounts.five >= 5;
 
-  // Focus trap
-  useEffect(() => {
-    modalRef.current?.querySelector("button")?.focus();
-  }, []);
-
-  // ESC to cancel
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" || e.key === "Esc") onCancel?.();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onCancel]);
+  useModalA11y(modalRef, { onEscape: onCancel });
 
   return (
     <div

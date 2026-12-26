@@ -54,9 +54,14 @@ function readSessionRoomId() {
   }
 }
 
-// Server (GameService.cs) uses a 10s window for the Nope chain. We mirror
-// it client-side so the visible countdown matches the server's auto-resolve.
-const NOPE_WINDOW_MS = 10_000;
+// Server (GameService.NopeWindowSeconds) uses a 5s window per Nope reaction.
+// Mirrored client-side so the visible countdown matches server auto-resolve.
+const NOPE_WINDOW_MS = 5_000;
+
+// Server (GameService.FuturePeekSeconds) auto-closes the Future peek 3s after
+// the Nope window resolves. Manual close requires confirmation when >10s left.
+const FUTURE_PEEK_MS = 3_000;
+const FUTURE_CONFIRM_THRESHOLD_MS = 10_000;
 
 // Unified 10-second rule (matches GameService.TurnTimeLimitSeconds).
 // Every committed action resets the turn timer back to 10s, and every
@@ -261,6 +266,7 @@ export default function GamePage() {
   // When the user explicitly closed the peek modal. Tracked so subsequent
   // snapshot polls that still carry the same peek don't re-open it.
   const [futureDismissedAt, setFutureDismissedAt] = useState(null);
+  const [futureCloseConfirm, setFutureCloseConfirm] = useState(false);
   const lastPeekStampRef = useRef(null);
   const lastPeekContentRef = useRef(null);
   const [defuseModal, setDefuseModal] = useState(false);
@@ -524,7 +530,10 @@ export default function GamePage() {
   // peek (the server only clears it after 13s) are ignored — otherwise the
   // modal would re-open itself on every 2.5s poll and trap the player.
   useEffect(() => {
-    if (!gs?.futurePeek || gs.futurePeek.length === 0) return;
+    if (!gs?.futurePeek || gs.futurePeek.length === 0) {
+      setFutureCloseConfirm(false);
+      return;
+    }
     // Compare by content + server timestamp so a brand-new peek still re-opens.
     const stamp = gs.futurePeekAt || null;
     const lastStamp = lastPeekStampRef.current;
@@ -803,9 +812,10 @@ export default function GamePage() {
         cardKey: card.key,
         ts: Date.now(),
       });
-      setTimeout(() => setPlayedAnim(null), 1700);
     }
-    emitFx(card.key, discardRect, { size: "lg", durationMs: 1500 });
+    // No immediate emitFx here: PlayCardAnimation fires its own burst when
+    // the card lands on the discard pile (delayMs ≈ flight time), so the
+    // impact FX syncs with the card instead of bursting before it arrives.
 
     try {
       // Combo five-any has highest precedence — even if the player clicked
@@ -2035,10 +2045,50 @@ export default function GamePage() {
           onClose={() => {
             setFuturePeek(null);
             setFutureDismissedAt(Date.now());
+            setFutureCloseConfirm(false);
+          }}
+          onRequestClose={() => {
+            const remaining = gs?.futurePeekAt
+              ? FUTURE_PEEK_MS - (now - new Date(gs.futurePeekAt).getTime())
+              : 0;
+            // Confirm dialog only when >10s remain on the turn budget.
+            if (remaining > FUTURE_CONFIRM_THRESHOLD_MS) setFutureCloseConfirm(true);
+            else {
+              setFuturePeek(null);
+              setFutureDismissedAt(Date.now());
+            }
           }}
           originRect={deckRef.current?.getBoundingClientRect?.() || null}
           turnRemainingSec={turnRemainingSec ?? TURN_TIME_LIMIT_SEC}
         />
+      )}
+      {futureCloseConfirm && (
+        <div className="future-peek-confirm" role="alertdialog" aria-modal="true">
+          <div className="future-peek-confirm__box">
+            <h3>Đóng xem trước?</h3>
+            <p>Bạn sẽ bỏ lỡ 3 lá sắp rút. Chắc chắn muốn đóng sớm?</p>
+            <div className="future-peek-confirm__actions">
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={() => {
+                  setFutureCloseConfirm(false);
+                  setFuturePeek(null);
+                  setFutureDismissedAt(Date.now());
+                }}
+              >
+                Đóng ngay
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setFutureCloseConfirm(false)}
+              >
+                Tiếp tục xem
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Combo selection modal: shown when clicking a combo card to choose 2/3/5 */}
@@ -2107,6 +2157,8 @@ export default function GamePage() {
           key={playedAnim.ts}
           cardKey={playedAnim.cardKey}
           sourceRect={playedAnim.sourceRect}
+          targetRect={playedAnim.targetRect}
+          onComplete={() => setPlayedAnim(null)}
         />
       )}
 

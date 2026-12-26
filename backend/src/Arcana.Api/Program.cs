@@ -5,7 +5,9 @@ using Arcana.Api.Middleware;
 using Arcana.Application.Abstractions;
 using Arcana.Infrastructure;
 using Arcana.Domain.Repositories;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi.Models;
+using System.Threading.RateLimiting;
 
 // Disable FileSystemWatcher + config hot-reload. Render free-tier containers
 // cap inotify instances at 128; each appsettings*.json provider opens its own
@@ -75,6 +77,39 @@ builder.Services.AddArcanaInfrastructure(builder.Configuration);
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? [];
 
+// Fail fast in Production: never silently fall back to reflect-any-origin
+// when deployed. Missing CORS config is a deploy bug and must surface
+// at startup instead of opening the API to every website.
+if (builder.Environment.IsProduction() && allowedOrigins.Length == 0)
+{
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins is empty in Production. Configure Cors__AllowedOrigins__0..N env vars (see render.yaml).");
+}
+
+// Rate limiting for public write endpoints (room create/join): fixed
+// window per remote IP. Polling snapshot/heartbeat traffic is exempt
+// because the policy is only applied to those actions.
+//
+// Ephemeral CI/E2E backends (in-memory repository) and local Development
+// runs are exempt: the Playwright suite creates dozens of rooms from a
+// single runner IP within one minute and would trip the production limit
+// (429s in normal-game-flow/visual specs). Production (Render/Firestore)
+// keeps the strict 20/min/IP limit.
+var rateLimitExempt = useInMemoryRepository || builder.Environment.IsDevelopment();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("public-write", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = rateLimitExempt ? 10_000 : 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
+
 builder.Services.AddCors(options =>
 {
     if (allowedOrigins.Length > 0)
@@ -122,6 +157,7 @@ if (app.Environment.IsDevelopment() && !useInMemoryRepository)
 }
 
 app.UseCors();
+app.UseRateLimiter();
 app.UseMiddleware<DomainExceptionMiddleware>();
 app.MapControllers();
 app.MapHub<GameHub>("/hubs/game");

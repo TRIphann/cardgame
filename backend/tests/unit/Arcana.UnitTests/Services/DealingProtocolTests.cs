@@ -114,7 +114,7 @@ public class DealingProtocolTests
         foreach (var hand in gs.Hands.Values)
         {
             Assert.Equal(5, hand.Count);
-            Assert.Equal(1, hand.Count(c => c == CardCatalog.Defuse));
+            Assert.Equal(1, hand.Count(c => c == CardCatalog.Defuse || CardCatalog.IsComboDefuse(c)));
         }
     }
 
@@ -130,11 +130,12 @@ public class DealingProtocolTests
         var inHands = gs.Hands.Values.Sum(h => h.Count);
         var total = inHands + gs.Deck.Count;
 
-        // 5 players -> 40 cards total. Each player holds 1 defuse + 4 action
-        // cards = 5 cards, so 25 are in hands and 15 stay in the deck.
-        Assert.Equal(40, total);
+        // 5 players -> 13N - 9 = 56 cards total (bombs included).
+        // Each player holds 1 defuse + 4 random cards = 5 cards, so 25 are
+        // in hands and 36 stay in the deck (including the 4 bombs).
+        Assert.Equal(56, total);
         Assert.Equal(25, inHands);
-        Assert.Equal(15, gs.Deck.Count);
+        Assert.Equal(31, gs.Deck.Count);
     }
 
     [Fact]

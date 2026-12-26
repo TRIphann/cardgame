@@ -77,8 +77,9 @@ export default function LobbyPage() {
   const { t } = useI18n();
   const settings = useSettings();
 
-  // Always-available room code: prefer server room.code, fall back to session.
-  // Show real code only when the eye is open AND code is actually available.
+  // Room code starts hidden ("••••••"); the eye toggle reveals the real
+  // code on demand. Never auto-reveal: shoulder-surfing is a real concern
+  // when a player shares their screen.
   const [codeVisible, setCodeVisible] = useState(false);
   const [copyState, setCopyState]     = useState("idle"); // 'idle' | 'copied'
 
@@ -112,10 +113,8 @@ export default function LobbyPage() {
   const [realtimeRoom, setRealtimeRoom] = useState(null);
   const [realtimeRoomTs, setRealtimeRoomTs] = useState(0);
   const [pollingRoomTs, setPollingRoomTs] = useState(0);
-  const { room: pollingRoom, error: roomError, refresh } = useRoomPolling(pollRoomId, { memberId: myPlayerId });
-
   // Use SignalR for realtime updates when available
-  useGameChannel({
+  const { connected: hubConnected } = useGameChannel({
     roomId: pollRoomId,
     memberId: myPlayerId,
     onUpdate: (data) => {
@@ -128,6 +127,13 @@ export default function LobbyPage() {
       }
     },
     enabled: !!pollRoomId,
+  });
+
+  // Polling is a fallback: fast (5s) only while the hub is down; when
+  // SignalR is connected, back off to 15s to save Firestore reads.
+  const { room: pollingRoom, error: roomError, refresh } = useRoomPolling(pollRoomId, {
+    memberId: myPlayerId,
+    intervalMs: hubConnected ? 15000 : 5000,
   });
 
   // Track polling room updates
@@ -146,16 +152,18 @@ export default function LobbyPage() {
     return pollingRoomTs >= realtimeRoomTs ? pollingRoom : realtimeRoom;
   }, [realtimeRoom, pollingRoom, realtimeRoomTs, pollingRoomTs]);
 
-  // NOTE: displayCode and showCode are defined AFTER room is declared.
-  // Prefer server code, fall back to session code
+  // Prefer server code, fall back to session code.
   const displayCode = room?.code || session?.roomCode || "";
-  // Real code = 6-character A-Z/0-9 string, NOT a placeholder
-  const isPlaceholderCode = displayCode && (displayCode.startsWith("PENDING") || !/^[A-Z0-9]{6}$/.test(displayCode));
-  const hasRealCode = displayCode && displayCode.length === 6 && !isPlaceholderCode;
-  // Show code ONLY when the user has clicked the eye-toggle. The code is
-  // persistent for the lifetime of this room session — once revealed it stays
-  // revealed, but it never auto-reveals.
+  const hasRealCode = /^[A-Z0-9]{6}$/.test(displayCode);
+  // Hidden by default: render dots, not the code, until the eye is toggled.
+  // While pending (no real code yet) render empty — there is nothing to hide.
   const showCode = codeVisible && hasRealCode;
+
+  // Re-hide the code whenever the room changes so a revealed code never
+  // leaks into the next room's lobby.
+  useEffect(() => {
+    setCodeVisible(false);
+  }, [roomId]);
 
   // Merge local-only avatar choice and isHost status from session.
   const localAvatar = session?.avatar;
@@ -394,7 +402,7 @@ export default function LobbyPage() {
   const handleCopy = useCallback(async () => {
     // Prefer the authoritative server code; the session copy may still hold
     // the optimistic empty string while the cold-start POST is in flight.
-    const code = (!isPlaceholderCode && room?.code)
+    const code = (/^[A-Z0-9]{6}$/.test(room?.code || "") ? room.code : null)
       || (/^[A-Z0-9]{6}$/.test(session?.roomCode || "") ? session.roomCode : "");
     if (!code) return;
     try {
@@ -555,6 +563,7 @@ export default function LobbyPage() {
               className="code-visibility"
               aria-pressed={codeVisible}
               aria-label="Ẩn/hiện mã phòng"
+              disabled={!hasRealCode}
               onClick={() => setCodeVisible((v) => !v)}
             >
               <span className="eye-icon" data-state={codeVisible ? "visible" : "hidden"} aria-hidden="true">
@@ -568,8 +577,8 @@ export default function LobbyPage() {
                 </svg>
               </span>
             </button>
-            <span className="invite-code" id="invite-code">
-              {showCode ? displayCode : "••••••"}
+            <span className={`invite-code${showCode ? "" : " is-hidden"}`} id="invite-code">
+              {showCode ? displayCode : hasRealCode ? "••••••" : displayCode}
             </span>
             <button
               type="button"

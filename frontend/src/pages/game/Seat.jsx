@@ -51,14 +51,13 @@ function SeatImpl({ member, gs }, ref) {
 
     getAnime().then((animate) => {
       if (cancelled || !rootRef.current) return;
-      // Root: brief flash + scale punch.
+      // Root: scale punch only. The glow flash used to animate
+      // `boxShadow` — a paint-heavy property that forced repaints of
+      // the whole seat subtree every frame. The static glow ring now
+      // comes from the `.game-seat--current::after` CSS pulse, and
+      // the scale punch reads as the same "you're up" cue.
       instances.push(animate(rootRef.current, {
         scale:    [1, 1.06, 1],
-        boxShadow: [
-          { to: "0 0 0 0 rgba(255,215,130,0), 0 0 24px 8px rgba(255,215,130,0.55)", duration: 0 },
-          { to: "0 0 0 0 rgba(255,215,130,0), 0 0 36px 14px rgba(255,215,130,0.85)", duration: 280, ease: "outQuad" },
-          { to: "0 0 0 0 rgba(255,215,130,0), 0 0 24px 8px rgba(255,215,130,0.55)", duration: 360, ease: "outQuad" },
-        ],
         duration: 640,
         ease: "outExpo",
       }));

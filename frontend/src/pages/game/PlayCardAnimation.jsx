@@ -1,119 +1,81 @@
-// PlayCardAnimation — lá bài bay từ tay người chơi lên discard pile, sau đó
-// bung particle/rings theo CARD_FX (loại lá bài vừa đánh).
-//
-// Animation hoàn toàn drive bằng anime.js v4. CSS keyframes giữ làm fallback.
+// PlayCardAnimation — card flies hand → discard pile, then fades into pile.
+// Single GPU timeline: transform (translate/rotate/scale) + opacity only.
+// No left/top animation, no filter animation, no competing instances.
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
 import { FxBurst } from "./FxBurst.jsx";
 import { getAnime, preloadAnime } from "@shared/animation/useAnimeFx.js";
 
 const FLIGHT_MS = 620;
+const CARD_W = 96;
+const CARD_H = 137;
 
-export function PlayCardAnimation({ sourceRect, cardKey, targetRect }) {
-  const [phase, setPhase] = useState("flying");
-  const [mounted, setMounted] = useState(true);
+export function PlayCardAnimation({ sourceRect, cardKey, targetRect, onComplete }) {
   const cardRef = useRef(null);
   const haloRef = useRef(null);
+  const doneRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
   useEffect(() => { preloadAnime(); }, []);
 
   useEffect(() => {
-    if (!sourceRect || !cardRef.current || !haloRef.current) return undefined;
-    if (typeof window === "undefined") return undefined;
+    if (!sourceRect || !cardRef.current) {
+      if (!doneRef.current) { doneRef.current = true; onCompleteRef.current?.(); }
+      return undefined;
+    }
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return undefined;
+    if (reduce) {
+      const t = setTimeout(() => onCompleteRef.current?.(), 60);
+      return () => clearTimeout(t);
+    }
 
     let cancelled = false;
-    let instances = [];
+    let inst = null;
+    let haloInst = null;
 
-    (async () => {
-      try {
-        const animate = await getAnime();
-        if (cancelled) return;
+    const startX = sourceRect.left + sourceRect.width / 2;
+    const startY = sourceRect.top + sourceRect.height / 2;
+    const endX = targetRect ? targetRect.left + targetRect.width / 2 : startX;
+    const endY = targetRect ? targetRect.top + targetRect.height / 2 : startY;
+    const apexLift = 70;
 
-        const startX = sourceRect.left + sourceRect.width / 2;
-        const startY = sourceRect.top + sourceRect.height / 2;
-        const endX = targetRect ? targetRect.left + targetRect.width / 2 : startX;
-        const endY = targetRect ? targetRect.top + targetRect.height / 2 : startY;
+    getAnime().then((animate) => {
+      if (cancelled || !cardRef.current) return;
+      const card = cardRef.current;
+      card.style.left = "0px";
+      card.style.top = "0px";
 
-        const apexX = (startX + endX) / 2;
-        const apexY = Math.min(startY, endY) - 80;
-        const W = 86, H = 124;
+      inst = animate(card, {
+        keyframes: [
+          { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: -7, scale: 0.86, opacity: 0, duration: 0 },
+          { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: -7, scale: 1.02, opacity: 1, duration: 140, ease: "outCubic" },
+          { translateX: (startX + endX) / 2 - CARD_W / 2, translateY: Math.min(startY, endY) - apexLift - CARD_H / 2, rotate: -3, scale: 1.06, duration: 280, ease: "outCubic" },
+          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 2, scale: 0.92, duration: FLIGHT_MS - 420, ease: "inOutCubic" },
+          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 0, scale: 0.7, opacity: 0, duration: 120, ease: "inQuad" },
+        ],
+        duration: FLIGHT_MS,
+        onComplete: () => { if (!doneRef.current) { doneRef.current = true; onCompleteRef.current?.(); } },
+      });
 
-        const card = cardRef.current;
-        const halo = haloRef.current;
-
-        // Initial position
-        card.style.left = `${startX - W / 2}px`;
-        card.style.top  = `${startY - H / 2}px`;
-        halo.style.left = `${startX - 60}px`;
-        halo.style.top  = `${startY - 60}px`;
-
-        // Phase 1: pop + halo pulse
-        instances.push(animate(card, {
-          scale:    [0.7, 1.08, 1],
-          opacity:  [0, 1],
-          duration: 200,
-          ease:     "outBack",
-        }));
-        instances.push(animate(halo, {
-          scale:    [0.3, 1.4, 0.8],
-          opacity:  [0, 0.8, 0],
-          duration: 320,
-          ease:     "outExpo",
-        }));
-
-        // Phase 2: parabolic arc flight via keyframes (start → apex → end).
-        instances.push(animate(card, {
-          keyframes: [
-            { left: `${startX - W / 2}px`, top: `${startY - H / 2}px`, rotate: 0, ease: "inOutSine" },
-            { left: `${apexX  - W / 2}px`, top: `${apexY  - H / 2}px`, rotate: -8, ease: "outQuad" },
-            { left: `${endX   - W / 2}px`, top: `${endY   - H / 2}px`, rotate: 0, ease: "inQuad" },
-          ],
-          duration: FLIGHT_MS,
-          delay: 200,
-          ease: "linear",
-        }));
-
-        // Phase 3: spin Y mid-flight (3D flip illusion)
-        instances.push(animate(card, {
-          rotateY: [0, 180, 360],
-          duration: FLIGHT_MS,
-          delay: 200,
-          ease: "inOutQuad",
-        }));
-
-        // Phase 4: landing punch + burst fire.
-        setTimeout(() => {
-          if (!cancelled) setPhase("burst");
-        }, FLIGHT_MS + 200);
-
-        instances.push(animate(card, {
-          scale: [1, 1.3, 0.85],
-          opacity: [1, 1, 0],
-          duration: 280,
-          delay: FLIGHT_MS + 200,
-          ease: "outQuad",
-        }));
-
-        setTimeout(() => {
-          if (!cancelled) {
-            setPhase("done");
-            setMounted(false);
-          }
-        }, FLIGHT_MS + 200 + 1100);
-      } catch (_) { /* silent */ }
-    })();
+      if (haloRef.current) {
+        haloInst = animate(haloRef.current, {
+          translateX: startX - 60, translateY: startY - 60,
+          scale: [0.5, 1.45, 0.9], opacity: [0, 0.75, 0],
+          duration: 420, ease: "outCubic",
+        });
+      }
+    }).catch(() => { if (!doneRef.current) { doneRef.current = true; onCompleteRef.current?.(); } });
 
     return () => {
       cancelled = true;
-      instances.forEach((i) => { try { i?.cancel?.(); } catch (_) { /* */ } });
+      try { inst?.cancel?.(); } catch (_) { /* */ }
+      try { haloInst?.cancel?.(); } catch (_) { /* */ }
     };
-     
-  }, []);
+  }, [sourceRect, targetRect]);
 
-  if (!mounted || !sourceRect) return null;
+  if (!sourceRect) return null;
 
   const startX = sourceRect.left + sourceRect.width / 2;
   const startY = sourceRect.top + sourceRect.height / 2;
@@ -125,39 +87,21 @@ export function PlayCardAnimation({ sourceRect, cardKey, targetRect }) {
       <div
         ref={haloRef}
         className="play-card-anim__halo play-card-anim__halo--anime"
-        style={{
-          position: "fixed",
-          width: 120,
-          height: 120,
-          zIndex: 194,
-          pointerEvents: "none",
-          transform: "translate(-50%, -50%)",
-          marginLeft: 0,
-        }}
+        style={{ position: "fixed", left: 0, top: 0, width: 120, height: 120, zIndex: 194, pointerEvents: "none", willChange: "transform, opacity" }}
+        aria-hidden="true"
       />
       <div
         ref={cardRef}
-        className={`play-card-anim play-card-anim--anime`}
+        className="play-card-anim play-card-anim--anime"
         style={{
-          position: "fixed",
-          width: 86,
-          height: 124,
-          zIndex: 195,
-          pointerEvents: "none",
-          transformStyle: "preserve-3d",
+          position: "fixed", left: 0, top: 0, width: CARD_W, height: CARD_H, zIndex: 195,
+          pointerEvents: "none", willChange: "transform, opacity",
+          transform: `translate3d(${startX - CARD_W / 2}px, ${startY - CARD_H / 2}px, 0)`,
         }}
       >
-        <img src={cardImageUrl(cardKey)} alt={cardKey} draggable={false} />
+        <img src={cardImageUrl(cardKey)} alt="" draggable={false} />
       </div>
-
-      {phase === "burst" && targetRect && (
-        <FxBurst
-          anchor={{ x: endX, y: endY }}
-          fxKey={cardKey}
-          size="lg"
-          id={`play-${cardKey}-${Date.now()}`}
-        />
-      )}
+      <FxBurst anchor={{ x: endX, y: endY }} fxKey={cardKey} size="lg" id={`play-${cardKey}-${startX}`} delayMs={FLIGHT_MS - 160} />
     </>
   );
 }

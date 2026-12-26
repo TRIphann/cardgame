@@ -5,7 +5,7 @@
 //   - floating tarot cards with CSS-only animation
 // No anime.js dependency — all motion via CSS keyframes.
 
-import React, { useMemo } from "react";
+import React, { memo, useMemo } from "react";
 
 const CARD_POSITIONS = [
   { key: "card-1", top: "8%", left: "10%", rotate: -19 },
@@ -14,7 +14,7 @@ const CARD_POSITIONS = [
   { key: "card-4", top: "72%", right: "8%", rotate: -14 },
 ];
 
-export function GameBackdrop() {
+function GameBackdropImpl() {
   const cards = useMemo(() => CARD_POSITIONS.map((p, i) => ({
     ...p,
     delay: `${i * 2.4}s`,
@@ -43,6 +43,7 @@ export function GameBackdrop() {
               left: c.left,
               right: c.right,
               transform: `rotate(${c.rotate}deg)`,
+              "--r": `${c.rotate}deg`,
               animationDelay: c.delay,
             }}
           >
@@ -55,3 +56,7 @@ export function GameBackdrop() {
     </div>
   );
 }
+
+// Memoised: GamePage re-renders every second for the turn clock; the
+// decorative backdrop never needs to re-render with it.
+export const GameBackdrop = memo(GameBackdropImpl);

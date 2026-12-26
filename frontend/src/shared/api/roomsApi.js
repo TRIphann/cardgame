@@ -2,7 +2,7 @@
 
 import { API_BASE_URL } from "@config/env.js";
 import { parseApiError } from "./parseApiError.js";
-import { normalizeRestRoom } from "../realtime/useGameChannel.js";
+import { normalizeRestRoom } from "../realtime/roomNormalize.js";
 
 // Normalize a GameActionResponse which contains a RoomDto with MyHand (PascalCase).
 // Converts RoomDto to camelCase so callers can read room.myHand.

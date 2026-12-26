@@ -80,3 +80,11 @@ backend/artifacts/
 backend/coverage/
 **/bin/
 **/obj/
+
+# Tooling / local artefacts
+.cursor-install/
+*.log
+vite*.log
+backend/api-*.log
+frontend/vite.out.log
+frontend/vite.err.log
