@@ -5,7 +5,7 @@ import { getAnime, preloadAnime } from "@shared/animation/useAnimeFx.js";
 
 const CARD_W = 110;
 const CARD_H = 157;
-const FLIGHT_MS = 600;
+const FLIGHT_MS = 550; // touchdown moment (burst + flip-complete anchor)
 
 export function DrawAnimation({ sourceRect, targetRect, revealKey, onComplete }) {
   const cardRef = useRef(null);
@@ -34,23 +34,26 @@ export function DrawAnimation({ sourceRect, targetRect, revealKey, onComplete })
     const startY = sourceRect.top + sourceRect.height / 2;
     const endX = targetRect.left + targetRect.width / 2;
     const endY = targetRect.top + targetRect.height / 2;
-    const apexY = Math.min(startY, endY) - 120;
+    const dist = Math.hypot(endX - startX, endY - startY);
+    const apexY = Math.min(startY, endY) - Math.min(130, Math.max(60, dist * 0.16));
 
     getAnime().then((animate) => {
       if (cancelled || !cardRef.current) return;
       const card = cardRef.current;
       card.style.left = "0px"; card.style.top = "0px";
 
+      // 130 emerge + 250 rise + 170 descend (= FLIGHT_MS touchdown)
+      // + 70 punch + 120 settle-fade = 740ms total.
       insts.push(animate(card, {
         keyframes: [
           { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: 4, scale: 0.82, opacity: 0, duration: 0 },
-          { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: 4, scale: 1, opacity: 1, duration: 150, ease: "outCubic" },
-          { translateX: (startX + endX) / 2 - CARD_W / 2, translateY: apexY - CARD_H / 2, rotate: -3, scale: 1.05, duration: 260, ease: "outCubic" },
-          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 0, scale: 1, duration: FLIGHT_MS - 410, ease: "inOutCubic" },
-          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, scale: 1.06, duration: 90, ease: "outQuad" },
-          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, scale: 0.72, opacity: 0, duration: 160, ease: "inQuad" },
+          { translateX: startX - CARD_W / 2, translateY: startY - CARD_H / 2, rotate: 4, scale: 1, opacity: 1, duration: 130, ease: "outQuad" },
+          { translateX: (startX + endX) / 2 - CARD_W / 2, translateY: apexY - CARD_H / 2, rotate: -3, scale: 1.05, duration: 250, ease: "outQuint" },
+          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, rotate: 0, scale: 1, duration: FLIGHT_MS - 380, ease: "inOutQuart" },
+          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, scale: 1.05, duration: 70, ease: "outQuad" },
+          { translateX: endX - CARD_W / 2, translateY: endY - CARD_H / 2, scale: 0.78, opacity: 0, duration: 120, ease: "inCubic" },
         ],
-        duration: FLIGHT_MS + 250,
+        duration: FLIGHT_MS + 190,
         onComplete: () => { if (!doneRef.current) { doneRef.current = true; onCompleteRef.current?.(); } },
       }));
 
@@ -58,7 +61,7 @@ export function DrawAnimation({ sourceRect, targetRect, revealKey, onComplete })
         const inner = innerRef.current;
         inner.style.transform = "rotateY(0deg)";
         insts.push(animate(inner, {
-          rotateY: [0, 180], duration: 300, delay: 330, ease: "inOutCubic",
+          rotateY: [0, 180], duration: 280, delay: 300, ease: "inOutQuart",
           onComplete: () => { inner.style.transform = "rotateY(180deg)"; },
         }));
       }

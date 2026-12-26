@@ -30,7 +30,7 @@
   position: fixed; z-index: 200; pointer-events: none;
   transform: translate3d(var(--dc-start-x), var(--dc-start-y), 0);
   will-change: transform, opacity;
-  animation: draw-arc 520ms cubic-bezier(0.38,0,0.22,1) forwards;
+  animation: draw-arc 560ms cubic-bezier(0.22,1,0.36,1) forwards;
   filter: drop-shadow(0 6px 18px rgba(0,0,0,0.5));
 }
 @keyframes draw-arc {
@@ -54,7 +54,7 @@
 .draw-card__face--back  { transform: rotateY(0deg); }
 .draw-card__face--front { transform: rotateY(180deg); }
 .draw-card--flipped .draw-card__inner {
-  animation: draw-flip-y 380ms cubic-bezier(0.4,0,0.2,1) var(--dc-flip-at, 230ms) forwards;
+  animation: draw-flip-y 380ms cubic-bezier(0.65,0,0.35,1) var(--dc-flip-at, 230ms) forwards;
 }
 @keyframes draw-flip-y {
   0%   { transform: rotateY(0deg); }
@@ -70,7 +70,7 @@
   border: 3px solid rgba(255,215,130,0.9);
   box-shadow: 0 0 24px rgba(255,215,130,0.8), inset 0 0 20px rgba(255,215,130,0.4);
   transform: translate(-50%,-50%) scale(0);
-  animation: draw-land-ring 320ms cubic-bezier(0.16,1.08,0.34,1) forwards;
+  animation: draw-land-ring 320ms cubic-bezier(0.16,1,0.3,1) forwards;
 }
 @keyframes draw-land-ring {
   0%   { transform: translate(-50%,-50%) scale(0); opacity: 1; }
@@ -130,7 +130,7 @@
   50%      { opacity: 1; transform: scale(1.08); }
 }
 .fp-card--revealed .fp-card__inner {
-  animation: fp-flip 500ms cubic-bezier(0.4,0,0.2,1) forwards;
+  animation: fp-flip 500ms cubic-bezier(0.65,0,0.35,1) forwards;
 }
 @keyframes fp-fly-in {
   0%   { opacity: 0;
@@ -150,7 +150,7 @@
   padding: 12px 22px; border-radius: 999px;
   background: rgba(20,12,40,0.9); border: 1px solid rgba(154,120,255,0.5);
   box-shadow: 0 16px 60px rgba(0,0,0,0.6), 0 0 32px rgba(154,120,255,0.2);
-  animation: future-peek-info-rise 480ms cubic-bezier(0.16,1.08,0.34,1) forwards;
+  animation: future-peek-info-rise 480ms cubic-bezier(0.16,1,0.3,1) forwards;
 }
 @keyframes future-peek-info-rise {
   0%   { opacity: 0; transform: translateX(-50%) translateY(18px); }
@@ -210,7 +210,7 @@
 .bomb-reveal {
   position: fixed; left: 50%; top: 46%; transform: translate(-50%,-50%);
   z-index: 245; pointer-events: none;
-  animation: bomb-reveal-pop 380ms cubic-bezier(0.16,1.08,0.34,1) forwards;
+  animation: bomb-reveal-pop 380ms cubic-bezier(0.16,1,0.3,1) forwards;
 }
 @keyframes bomb-reveal-pop {
   0%   { opacity: 0; transform: translate(-50%,-45%) scale(0.3) rotateY(180deg); }
@@ -282,7 +282,7 @@
   background: rgba(20,5,15,0.92); border: 2px solid rgba(255,100,60,0.75);
   border-radius: 14px; backdrop-filter: 0px;
   box-shadow: 0 12px 32px rgba(0,0,0,0.7), 0 0 32px rgba(255,100,60,0.4);
-  animation: bomb-label-pop 400ms cubic-bezier(0.16,1.08,0.34,1) forwards;
+  animation: bomb-label-pop 400ms cubic-bezier(0.16,1,0.3,1) forwards;
 }
 @keyframes bomb-label-pop {
   0%   { opacity: 0; transform: translateX(-50%) translateY(16px); }
@@ -477,11 +477,11 @@
   will-change: transform;
 }
 .card-flip-scene > .card-flip {
-  animation: card-flip-arrive 720ms cubic-bezier(0.34,1.56,0.64,1) forwards;
+  animation: card-flip-arrive 860ms cubic-bezier(0.22,1,0.36,1) forwards;
 }
 .card-flip-scene > .card-flip.card-flip--in-flight {
   transform: translate3d(var(--start-x), var(--start-y), 0);
-  animation: card-flip-flight 720ms cubic-bezier(0.45,0,0.25,1) forwards;
+  animation: card-flip-flight 860ms cubic-bezier(0.22,1,0.36,1) forwards;
 }
 .card-flip--out { animation: card-flip-exit 400ms ease forwards; }
 @keyframes card-flip-arrive {
@@ -505,7 +505,7 @@
 .card-flip__inner {
   position: relative; width: 100%; height: 100%;
   transform-style: preserve-3d;
-  animation: card-flip-y 720ms cubic-bezier(0.4,0,0.2,1) forwards;
+  animation: card-flip-y 860ms cubic-bezier(0.65,0,0.35,1) forwards;
   will-change: transform;
 }
 .card-flip__face {
@@ -522,7 +522,7 @@
   100% { transform: rotateY(180deg); }
 }
 .card-flip--in-flight .card-flip__inner {
-  animation: card-flip-y 600ms cubic-bezier(0.4,0,0.2,1) 160ms forwards;
+  animation: card-flip-y 600ms cubic-bezier(0.65,0,0.35,1) 160ms forwards;
 }
 .card-flip-label {
   position: fixed; left: 50%; top: calc(50% + 190px); transform: translateX(-50%);
@@ -531,7 +531,7 @@
   color: rgba(255,235,200,0.98);
   text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 24px rgba(255,215,160,0.35);
   text-align: center; letter-spacing: 0.03em; white-space: nowrap;
-  animation: card-flip-label-rise 720ms cubic-bezier(0.34,1.56,0.64,1) both;
+  animation: card-flip-label-rise 720ms cubic-bezier(0.22,1,0.36,1) both;
   padding: 8px 22px;
   background: rgba(20,12,40,0.55); border-radius: 999px;
   backdrop-filter: 0px; -webkit-backdrop-filter: 0px;
@@ -568,7 +568,7 @@
   position: fixed; z-index: 195; width: 86px; height: 124px;
   pointer-events: none;
   transform: translate(var(--start-x), var(--start-y)) scale(0.85) rotate(-10deg);
-  animation: play-card-fly 500ms cubic-bezier(0.5,0,0.4,1) forwards;
+  animation: play-card-fly 560ms cubic-bezier(0.22,1,0.36,1) forwards;
   filter: drop-shadow(0 12px 28px rgba(0,0,0,0.6));
 }
 .play-card-anim.play-card-anim--anime {
@@ -622,10 +622,10 @@
   text-shadow: 0 0 28px var(--fx-color, #ffd86b), 0 0 56px var(--fx-color, #ffd86b);
 }
 @keyframes burst-glyph {
-  0%   { transform: translateY(0) scale(0.3) rotate(0deg); opacity: 0; }
-  25%  { transform: translateY(-16px) scale(1.6) rotate(15deg); opacity: 1; }
-  60%  { transform: translateY(-60px) scale(1.2) rotate(180deg); opacity: 0.8; }
-  100% { transform: translateY(-120px) scale(0.6) rotate(360deg); opacity: 0; }
+  0%   { transform: translateY(10px) scale(0.3) rotate(-8deg); opacity: 0; }
+  25%  { transform: translateY(-14px) scale(1.45) rotate(10deg); opacity: 1; }
+  60%  { transform: translateY(-54px) scale(1.12) rotate(120deg); opacity: 0.85; }
+  100% { transform: translateY(-104px) scale(0.65) rotate(210deg); opacity: 0; }
 }
 .fx-burst__ring {
   position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%;
@@ -670,10 +670,11 @@
   color: var(--fx-color, #ffd86b);
 }
 @keyframes burst-particle {
-  0%   { transform: translate(0px, 0px) scale(0.4) rotate(0deg); opacity: 0; }
-  20%  { opacity: 1; }
+  0%   { transform: translate(0px, 0px) scale(0.3) rotate(0deg); opacity: 0; }
+  18%  { opacity: 1; }
+  55%  { transform: translate(calc(var(--ang-x) * 0.82), calc(var(--ang-y) * 0.82)) scale(1.25) rotate(160deg); opacity: 0.95; }
   100% {
-    transform: translate(calc(var(--ang-x)), calc(var(--ang-y))) scale(0.6) rotate(720deg);
+    transform: translate(calc(var(--ang-x)), calc(var(--ang-y))) scale(0.5) rotate(300deg);
     opacity: 0;
   }
 }

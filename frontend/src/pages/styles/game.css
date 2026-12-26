@@ -172,7 +172,7 @@
     0 0 36px rgba(255, 200, 100, 0.35),
     0 18px 48px rgba(0, 0, 0, 0.6);
   text-align: center;
-  animation: turn-intro-pop 320ms cubic-bezier(0.16, 1.08, 0.34, 1) both;
+  animation: turn-intro-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes turn-intro-pop {
   from { transform: scale(0.7); opacity: 0; }
@@ -304,7 +304,7 @@
   height: calc(clamp(110px, 14vh, 150px) * 1.42);
   transform: perspective(900px) rotateX(58deg) rotateZ(-9deg);
   transform-style: preserve-3d;
-  transition: filter 0.3s ease, transform 0.3s ease;
+  transition: filter 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   filter: drop-shadow(0 22px 32px rgba(0, 0, 0, 0.55));
 }
 .deck-stack {
@@ -453,13 +453,13 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   border: 1.5px solid rgba(255, 200, 100, 0.45);
   background: rgba(15, 8, 40, 0.85);
-  animation: discard-enter 540ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation: discard-enter 540ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: var(--enter-delay, 0ms);
 }
 @keyframes discard-enter {
   0%   { opacity: 0; transform: translate(-50%, -150%) scale(0.4) rotateX(20deg) rotateZ(-25deg); }
-  60%  { opacity: 1; }
-  100% { opacity: 1; }
+  60%  { opacity: 1; transform: translate(-50%, -50%) translate(calc((var(--i, 0) - 2) * 3px), calc((var(--i, 0) - 2) * 2px)) rotate(calc((var(--i, 0) - 2) * 4deg)) rotateX(58deg) rotateZ(-9deg) scale(1.03); }
+  100% { opacity: 1; transform: translate(-50%, -50%) translate(calc((var(--i, 0) - 2) * 3px), calc((var(--i, 0) - 2) * 2px)) rotate(calc((var(--i, 0) - 2) * 4deg)) rotateX(58deg) rotateZ(-9deg) scale(1); }
 }
 .discard-pile__card img {
   width: 100%;
@@ -481,11 +481,12 @@
     0 6px 22px rgba(0, 0, 0, 0.65),
     0 0 32px rgba(255, 215, 130, 0.6);
   border-color: rgba(255, 215, 130, 0.95);
-  animation: discard-top-enter 700ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation: discard-top-enter 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @keyframes discard-top-enter {
   0%   { opacity: 0; transform: translate(-50%, -200%) scale(0.4) rotateX(20deg) rotateZ(-30deg); }
-  100% { opacity: 1; transform: translate(-50%, -50%) translate(0,0) rotate(0deg) rotateX(58deg) rotateZ(-9deg); }
+  65%  { opacity: 1; transform: translate(-50%, -50%) translate(0,0) rotate(0deg) rotateX(58deg) rotateZ(-9deg) scale(1.06); }
+  100% { opacity: 1; transform: translate(-50%, -50%) translate(0,0) rotate(0deg) rotateX(58deg) rotateZ(-9deg) scale(1); }
 }
 .discard-pile__card--top .discard-pile__card-glow {
   opacity: 1;
@@ -544,7 +545,7 @@
   border-radius: 14px;
   position: relative;
   min-height: 72px;
-  transition: transform 0.3s cubic-bezier(0.16, 1.08, 0.34, 1), border-color 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
   overflow: hidden;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
@@ -759,7 +760,7 @@
   transform: rotate(var(--arc-rot, 0deg))
     translateY(calc(var(--arc-lift, 0px) + var(--hover-lift, 0px)))
     scale(var(--hover-scale, 1));
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 0.22s ease,
               filter 0.22s ease;
   /* Entry fan-in. `backwards` fill only: during the stagger delay the
@@ -773,10 +774,11 @@
 }
 @keyframes hand-card-enter {
   0% {
-    transform: rotate(var(--arc-rot, 0deg))
-      translateY(calc(var(--arc-lift, 0px) + 80px)) scale(0.6);
+    transform: rotate(calc(var(--arc-rot, 0deg) - 6deg))
+      translateY(calc(var(--arc-lift, 0px) + 90px)) scale(0.55);
     opacity: 0;
   }
+  60% { opacity: 1; }
   100% {
     transform: rotate(var(--arc-rot, 0deg))
       translateY(var(--arc-lift, 0px)) scale(1);
@@ -814,16 +816,16 @@
 .hand-card--fresh {
   /* Replaces the entry animation while fresh. `backwards` fill only so
      the filled 100% frame never overrides the hover transition. */
-  animation: hand-card-fresh 1.2s cubic-bezier(0.16, 1.08, 0.34, 1) backwards;
+  animation: hand-card-fresh 1.2s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   box-shadow:
     0 18px 44px rgba(0, 0, 0, 0.6),
     0 0 48px rgba(255, 215, 130, 0.85),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 @keyframes hand-card-fresh {
-  0%   { transform: rotate(var(--arc-rot, 0deg)) translateY(calc(var(--arc-lift, 0px) + 60px)) scale(0.3); opacity: 0; filter: brightness(2) saturate(1.4); }
-  35%  { transform: rotate(var(--arc-rot, 0deg)) translateY(calc(var(--arc-lift, 0px) - 18px)) scale(1.18); opacity: 1; filter: brightness(1.4) saturate(1.25); }
-  60%  { transform: rotate(var(--arc-rot, 0deg)) translateY(calc(var(--arc-lift, 0px) + 2px)) scale(0.95); }
+  0%   { transform: rotate(calc(var(--arc-rot, 0deg) - 5deg)) translateY(calc(var(--arc-lift, 0px) + 70px)) scale(0.45); opacity: 0; filter: brightness(1.7) saturate(1.3); }
+  45%  { transform: rotate(var(--arc-rot, 0deg)) translateY(calc(var(--arc-lift, 0px) - 16px)) scale(1.14); opacity: 1; filter: brightness(1.3) saturate(1.2); }
+  70%  { transform: rotate(var(--arc-rot, 0deg)) translateY(calc(var(--arc-lift, 0px) + 3px)) scale(0.97); filter: brightness(1.05) saturate(1.05); }
   100% { transform: rotate(var(--arc-rot, 0deg)) translateY(var(--arc-lift, 0px)) scale(1); opacity: 1; filter: brightness(1) saturate(1); }
 }
 .hand-card:hover::before,
@@ -1043,7 +1045,7 @@
     0 0 60px rgba(255, 60, 60, 0.6),
     0 30px 80px rgba(0, 0, 0, 0.8),
     inset 0 0 80px rgba(255, 60, 60, 0.15);
-  animation: defuse-shake-in 380ms cubic-bezier(0.16, 1.08, 0.34, 1);
+  animation: defuse-shake-in 380ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes defuse-shake-in {
   0%   { opacity: 0; transform: scale(0.7) translateY(30px); }
@@ -1164,7 +1166,7 @@
   font-size: 22px;
   color: rgba(255, 215, 130, 0.95);
   font-family: ui-monospace, monospace;
-  transition: transform 0.22s cubic-bezier(0.16, 1.08, 0.34, 1), border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
   overflow: hidden;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
@@ -1235,7 +1237,7 @@
   font-size: 13px;
   letter-spacing: 0.06em;
   cursor: pointer;
-  transition: transform 0.22s cubic-bezier(0.16, 1.08, 0.34, 1), border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
   overflow: hidden;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 }
@@ -1370,7 +1372,7 @@
     0 30px 90px rgba(0, 0, 0, 0.85),
     0 0 60px rgba(168, 124, 245, 0.25),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  animation: modal-in 380ms cubic-bezier(0.16, 1.08, 0.34, 1);
+  animation: modal-in 380ms cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
 }
 @keyframes modal-in {
@@ -1547,7 +1549,7 @@
   position: fixed;
   z-index: 200;
   pointer-events: none;
-  animation: draw-flight 780ms cubic-bezier(0.5, 0, 0.25, 1) forwards;
+  animation: draw-flight 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   filter: drop-shadow(0 0 12px rgba(255, 215, 130, 0.4));
 }
 @keyframes draw-flight {
@@ -1596,7 +1598,7 @@
 .draw-anim__face--back  { transform: rotateY(0deg); }
 .draw-anim__face--front { transform: rotateY(180deg); }
 .draw-anim__inner--flipped {
-  animation: draw-flip-y 640ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: draw-flip-y 640ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 @keyframes draw-flip-y {
   0%   { transform: rotateY(0deg); }
@@ -1609,7 +1611,7 @@
   inset: 0;
   z-index: 198;
   pointer-events: none;
-  animation: draw-flight 780ms cubic-bezier(0.5, 0, 0.25, 1) forwards;
+  animation: draw-flight 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .draw-anim-trail__spark {
   position: absolute;
@@ -1671,7 +1673,7 @@
   height: 124px;
   pointer-events: none;
   transform: translate(var(--start-x), var(--start-y)) scale(0.9) rotateZ(-8deg);
-  animation: play-card-flight 620ms cubic-bezier(0.5, 0, 0.4, 1) forwards;
+  animation: play-card-flight 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 /* When anime.js takes over, cancel the CSS flight + halo so they don't
    fight with anime.js's inline transforms. */
@@ -1705,9 +1707,20 @@
 }
 @keyframes play-card-flight {
   0%   { transform: translate(var(--start-x), var(--start-y)) scale(0.9) rotateZ(-8deg); opacity: 0; }
-  20%  { opacity: 1; }
+  18%  { opacity: 1; }
+  55%  {
+    transform: translate(
+      calc((var(--start-x) + var(--end-x)) / 2),
+      calc((var(--start-y) + var(--end-y)) / 2 - 70px)
+    ) scale(1.04) rotateZ(-2deg);
+    opacity: 1;
+  }
+  82%  {
+    transform: translate(var(--end-x), var(--end-y)) scale(0.96) rotateZ(1deg);
+    opacity: 1;
+  }
   100% {
-    transform: translate(var(--end-x), var(--end-y)) scale(0.7) rotateZ(8deg);
+    transform: translate(var(--end-x), var(--end-y)) scale(0.72) rotateZ(0deg);
     opacity: 0;
   }
 }
@@ -2113,7 +2126,7 @@
   width: 260px;
   height: 368px;
   pointer-events: none;
-  animation: bomb-reveal-enter 380ms cubic-bezier(0.16, 1.08, 0.34, 1);
+  animation: bomb-reveal-enter 380ms cubic-bezier(0.16, 1, 0.3, 1);
   perspective: 1600px;
 }
 .bomb-reveal--face .bomb-reveal__inner {
@@ -2182,7 +2195,7 @@
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 400ms cubic-bezier(0.16, 1.08, 0.34, 1);
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .bomb-reveal--flip .bomb-reveal__inner,
 .bomb-reveal--face .bomb-reveal__inner,
@@ -2581,10 +2594,10 @@
 }
 .card-flip-scene > .card-flip {
   transform: translate3d(var(--end-x), var(--end-y), 0);
-  animation: card-flip-arrive 720ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: card-flip-arrive 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .card-flip-scene > .card-flip.card-flip--in-flight {
-  animation: card-flip-flight 720ms cubic-bezier(0.45, 0, 0.25, 1) forwards;
+  animation: card-flip-flight 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .card-flip--out {
   animation: card-flip-exit 400ms ease forwards;
@@ -2603,7 +2616,7 @@
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  animation: card-flip-y 720ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: card-flip-y 720ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
   will-change: transform;
 }
 .card-flip__face {
@@ -2645,7 +2658,7 @@
   100% { transform: translate3d(var(--end-x), var(--end-y), 0) scale(1); opacity: 1; }
 }
 .card-flip--in-flight .card-flip__inner {
-  animation: card-flip-y 640ms cubic-bezier(0.4, 0, 0.2, 1) 160ms forwards;
+  animation: card-flip-y 640ms cubic-bezier(0.65, 0, 0.35, 1) 160ms forwards;
 }
 .card-flip-label {
   position: fixed;
@@ -2662,7 +2675,7 @@
   text-align: center;
   letter-spacing: 0.02em;
   white-space: nowrap;
-  animation: card-flip-label-rise 720ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: card-flip-label-rise 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
   padding: 8px 20px;
   background: rgba(20, 12, 40, 0.5);
   border-radius: 999px;
@@ -2735,11 +2748,12 @@
 .future-peek-card__face--back  { transform: rotateY(0deg); }
 .future-peek-card__face--front { transform: rotateY(180deg); }
 .future-peek-card--revealed .future-peek-card__inner {
-  animation: future-peek-flip 700ms cubic-bezier(0.4, 0, 0.2, 1) 220ms forwards;
+  animation: future-peek-flip 700ms cubic-bezier(0.65, 0, 0.35, 1) 220ms forwards;
 }
 @keyframes future-peek-flip {
-  0%   { transform: rotateY(0deg); }
-  100% { transform: rotateY(180deg); }
+  0%   { transform: rotateY(0deg) scale(1); }
+  45%  { transform: rotateY(92deg) scale(1.05); }
+  100% { transform: rotateY(180deg) scale(1); }
 }
 .future-peek-info {
   position: fixed;
@@ -2808,7 +2822,9 @@
 }
 @keyframes future-peek-fly {
   0%   { opacity: 0; transform: translate3d(var(--fp-fly-x), var(--fp-fly-y), 0) scale(0.3) rotateY(90deg); }
-  35%  { opacity: 1; }
+  30%  { opacity: 1; }
+  58%  { transform: translate3d(calc(var(--fp-fly-x) * 0.45), calc(var(--fp-fly-y) * 0.45 - 36px), 0) scale(1.06) rotateY(28deg); }
+  82%  { transform: translate3d(calc(var(--fp-fly-x) * 0.08), calc(var(--fp-fly-y) * 0.08 + 6px), 0) scale(0.98) rotateY(0deg); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotateY(0deg); }
 }
 .fp-card__inner {
@@ -2834,7 +2850,7 @@
 .fp-card__face--back  { transform: rotateY(0deg); }
 .fp-card__face--front { transform: rotateY(180deg); }
 .fp-card--revealed .fp-card__inner {
-  animation: future-peek-flip 700ms cubic-bezier(0.4, 0, 0.2, 1) 220ms forwards;
+  animation: future-peek-flip 700ms cubic-bezier(0.65, 0, 0.35, 1) 220ms forwards;
 }
 /* Locked phase: cards face-down, slight blur to indicate "shuffling" */
 .fp-card--locked .fp-card__face--back img {
@@ -2909,7 +2925,7 @@
     0 30px 90px rgba(0, 0, 0, 0.85),
     0 0 100px color-mix(in srgb, var(--fx-color, #ffd86b) 60%, transparent),
     inset 0 0 60px rgba(255, 215, 130, 0.12);
-  animation: card-pick-modal-rise 480ms cubic-bezier(0.16, 1.08, 0.34, 1);
+  animation: card-pick-modal-rise 480ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes card-pick-modal-rise {
   0%   { opacity: 0; transform: translateY(40px) scale(0.85); }
@@ -2935,7 +2951,7 @@
   border: 2px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
   cursor: pointer;
-  transition: transform 0.22s cubic-bezier(0.16, 1.08, 0.34, 1),
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.22s ease,
               box-shadow 0.22s ease;
   overflow: hidden;
@@ -3002,7 +3018,7 @@
     0 30px 90px rgba(0, 0, 0, 0.85),
     0 0 100px rgba(255, 215, 130, 0.4),
     inset 0 0 60px rgba(255, 215, 130, 0.1);
-  animation: card-pick-modal-rise 480ms cubic-bezier(0.16, 1.08, 0.34, 1);
+  animation: card-pick-modal-rise 480ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .player-pick-grid {
   display: grid;
@@ -3024,7 +3040,7 @@
   border: 2px solid rgba(255, 215, 130, 0.2);
   border-radius: 14px;
   cursor: pointer;
-  transition: transform 0.22s cubic-bezier(0.16, 1.08, 0.34, 1),
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.22s ease,
               box-shadow 0.22s ease;
   overflow: hidden;
@@ -3151,7 +3167,7 @@
     0 30px 90px rgba(0, 0, 0, 0.85),
     0 0 80px rgba(255, 77, 109, 0.5),
     inset 0 0 60px rgba(255, 77, 109, 0.18);
-  animation: concede-shake-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: concede-shake-in 380ms cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   overflow: hidden;
 }

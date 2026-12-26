@@ -19,9 +19,9 @@ import { cardImageUrl } from "@games/exploding-cats/cardCloudinary.js";
 import { getCardLabel } from "./cardLabels.js";
 import { getAnime, preloadAnime } from "@shared/animation/useAnimeFx.js";
 
-const FLIP_MS = 720;
+const FLIP_MS = 860;
 const HOLD_MS = 0;
-const EXIT_MS = 400;
+const EXIT_MS = 380;
 const CARD_W = 220;
 const CARD_H = 314;
 const HALO_W = CARD_W * 1.5;
@@ -88,8 +88,11 @@ export function ActionCardReveal({
         startY = originRect.top + (originRect.height - CARD_H) / 2;
         inFlight = true;
       }
+      const dist = Math.hypot(endX - startX, endY - startY);
+      const apexLift = Math.min(150, Math.max(50, dist * 0.18));
       const apexX = (startX + endX) / 2;
-      const apexY = Math.min(startY, endY) - 90;
+      const apexY = Math.min(startY, endY) - apexLift;
+      const tilt = endX >= startX ? 4 : -4;
 
       // Halo: centred via translate in every keyframe.
       instances.push(animate(halo, {
@@ -101,26 +104,28 @@ export function ActionCardReveal({
       }));
 
       if (inFlight) {
-        // Arc flight — transform only, never left/top.
+        // Arc flight — transform only, never left/top. Durations sum to
+        // FLIP_MS (110 + 330 + 240 + 80 + 100) so the entry timeline is
+        // fully finished before the exit timeline starts.
         instances.push(animate(card, {
           keyframes: [
-            { translateX: startX, translateY: startY, scale: 0.6, rotate: -6, opacity: 0, duration: 0 },
-            { translateX: startX, translateY: startY, scale: 0.85, rotate: -6, opacity: 1, duration: 120, ease: "outCubic" },
-            { translateX: apexX, translateY: apexY, scale: 1.08, rotate: 2, duration: 320, ease: "outCubic" },
-            { translateX: endX, translateY: endY, scale: 1.04, rotate: 0, duration: FLIP_MS - 440, ease: "inOutCubic" },
+            { translateX: startX, translateY: startY, scale: 0.6, rotate: -tilt, opacity: 0, duration: 0 },
+            { translateX: startX, translateY: startY, scale: 0.88, rotate: -tilt, opacity: 1, duration: 110, ease: "outQuad" },
+            { translateX: apexX, translateY: apexY, scale: 1.07, rotate: tilt, duration: 330, ease: "outQuint" },
+            { translateX: endX, translateY: endY, scale: 1.03, rotate: 0, duration: 240, ease: "inOutQuart" },
             // Landing punch (replaces the old filter-brightness pulse
             // on the inner — scale only, so the card never repaints
             // its filter chain and the face never flickers).
-            { translateX: endX, translateY: endY, scale: 0.96, duration: 110, ease: "outQuad" },
-            { translateX: endX, translateY: endY, scale: 1, duration: 160, ease: "outBack" },
+            { translateX: endX, translateY: endY, scale: 0.96, duration: 80, ease: "outQuad" },
+            { translateX: endX, translateY: endY, scale: 1, duration: 100, ease: "outExpo" },
           ],
         }));
       } else {
         instances.push(animate(card, {
           keyframes: [
-            { translateX: endX, translateY: endY, scale: 0.4, opacity: 0, duration: 0 },
-            { translateX: endX, translateY: endY, scale: 1.08, opacity: 1, duration: 340, ease: "outBack" },
-            { translateX: endX, translateY: endY, scale: 1, duration: 160, ease: "outQuad" },
+            { translateX: endX, translateY: endY, scale: 0.45, opacity: 0, duration: 0 },
+            { translateX: endX, translateY: endY, scale: 1.06, opacity: 1, duration: 400, ease: "outExpo" },
+            { translateX: endX, translateY: endY, scale: 1, duration: 180, ease: "outQuad" },
           ],
         }));
       }
@@ -129,7 +134,7 @@ export function ActionCardReveal({
         instances.push(animate(labelRef.current, {
           keyframes: [
             { translateY: 18, opacity: 0, duration: 0 },
-            { translateY: 0, opacity: 1, duration: 420, delay: FLIP_MS - 120, ease: "outBack" },
+            { translateY: 0, opacity: 1, duration: 420, delay: FLIP_MS - 120, ease: "outExpo" },
           ],
         }));
       }
@@ -138,8 +143,8 @@ export function ActionCardReveal({
       const exitId = setTimeout(() => {
         if (cancelled) return;
         instances.push(animate(card, {
-          translateX: endX, translateY: endY, scale: 0.78, opacity: 0,
-          duration: EXIT_MS, ease: "inQuad",
+          translateX: endX, translateY: endY + 26, scale: 0.82, opacity: 0,
+          duration: EXIT_MS, ease: "inCubic",
         }));
         instances.push(animate(halo, {
           translateX: cx - HALO_W / 2, translateY: cy - HALO_H / 2, scale: 1.5, opacity: 0,

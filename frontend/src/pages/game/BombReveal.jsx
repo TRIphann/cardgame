@@ -172,7 +172,7 @@ export function BombReveal({ memberName, willDefuse, onComplete }) {
           instances.push(animate(labelRef.current, {
             keyframes: [
               { translateX: "-50%", translateY: 14, opacity: 0, duration: 0 },
-              { translateX: "-50%", translateY: 0, opacity: 1, duration: 380, delay: FACE_AT, ease: "outBack" },
+              { translateX: "-50%", translateY: 0, opacity: 1, duration: 380, delay: FACE_AT, ease: "outExpo" },
             ],
           }));
         }
@@ -425,7 +425,7 @@ export function BombExplode({ memberName, onComplete }) {
           instances.push(animate(labelRef.current, {
             keyframes: [
               { translateX: "-50%", translateY: 24, scale: 0.5, opacity: 0, duration: 0 },
-              { translateX: "-50%", translateY: 0, scale: 1.06, opacity: 1, duration: 420, delay: 380, ease: "outBack" },
+              { translateX: "-50%", translateY: 0, scale: 1.06, opacity: 1, duration: 420, delay: 380, ease: "outExpo" },
               { translateX: "-50%", translateY: 0, scale: 1, opacity: 1, duration: 160, ease: "outQuad" },
             ],
           }));
