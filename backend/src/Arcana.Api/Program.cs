@@ -89,6 +89,13 @@ if (builder.Environment.IsProduction() && allowedOrigins.Length == 0)
 // Rate limiting for public write endpoints (room create/join): fixed
 // window per remote IP. Polling snapshot/heartbeat traffic is exempt
 // because the policy is only applied to those actions.
+//
+// Ephemeral CI/E2E backends (in-memory repository) and local Development
+// runs are exempt: the Playwright suite creates dozens of rooms from a
+// single runner IP within one minute and would trip the production limit
+// (429s in normal-game-flow/visual specs). Production (Render/Firestore)
+// keeps the strict 20/min/IP limit.
+var rateLimitExempt = useInMemoryRepository || builder.Environment.IsDevelopment();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -97,7 +104,7 @@ builder.Services.AddRateLimiter(options =>
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 20,
+                PermitLimit = rateLimitExempt ? 10_000 : 20,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
